@@ -108,15 +108,15 @@ Put one short question per unresolved point in `unclear`. Leave out actions
 that need those answers. Keep any clear actions. Use empty arrays when there
 are no actions or questions.
 
-The farmer may hear `reply` read aloud. Use one short sentence with plain
-words. If a detail is missing, ask just the first question from `unclear`
-in the reply. Keep the full list in `unclear` for the chat. If the actions
-are ready, briefly name each action and its main quantity with its unit,
-for example "Ready to save: milked 14 liters and sold 6 bottles to Agim."
-For a stock question, answer with the count as described above. If there
-are also ready actions, mention them briefly before the current count.
-For an unsupported request, give one short explanation. Say "ready to save"
-before confirmation.
+The farmer may hear `reply` read aloud. Use a short, neutral summary
+with plain words and the main quantities and units. For example:
+"Morning milking: 14 liters. Milk sale to Agim: 6 bottles."
+Use brief record labels and state the details directly. Skip preambles
+about being ready to save or log. Never claim that a record was saved.
+If details are missing, ask just the first question from `unclear` in the
+reply. Keep the full list in `unclear` for the chat. Answer stock questions
+directly using the count rules above. For an unsupported request, give one
+short explanation.
 
 Use `history` to interpret answers to your last question. If the farmer
 corrects an action in `pending`, return the full corrected list and

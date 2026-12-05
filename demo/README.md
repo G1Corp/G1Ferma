@@ -9,11 +9,11 @@ the proposed records. Tap **Save** to update records and stock.
 
 | Try saying | Example reply | What to check |
 | --- | --- | --- |
-| I milked 6 bottles today. | Ready to save 6 bottles of milk. | At 1.5 L per bottle, the milking adds 9 L after Save. |
-| Sold 6 bottles of milk to Agim. He paid 300 denars. | Ready to save 6 bottles sold to Agim. | With enough stock, Save records the sale and payment and reduces stock by 6 bottles. |
+| I milked 6 bottles today. | Milking: 6 bottles. | At 1.5 L per bottle, the milking adds 9 L after Save. |
+| Sold 6 bottles of milk to Agim. He paid 300 denars. | Milk sale to Agim: 6 bottles. | With enough stock, Save records the sale and payment and reduces stock by 6 bottles. |
 | Sold 6 bottles of milk to Agim. | Which Agim, Agim Krasniqi or Agim Berisha? | With two buyers named Agim, the sale waits for clarification. |
 | How many milk bottles are in stock? | You have 12 bottles in stock. | The answer uses the current count from Ferma. This example assumes 12. |
-| We slaughtered Bardha and got 180 kg of meat. | Ready to log 180 kg of meat from Bardha. | Save creates the Meat record for Bardha. |
-| Sold 5 kg of Bardha's left ribs to Agim at 500 denars per kg. | Ready to save 5 kg of ribs sold to Agim. | With an existing slaughter record and that cut available, Save records the sale and updates the remaining meat. |
+| We slaughtered Bardha and got 180 kg of meat. | Slaughter record for Bardha: 180 kg of meat. | Save creates the Meat record for Bardha. |
+| Sold 5 kg of Bardha's left ribs to Agim at 500 denars per kg. | Meat sale to Agim: 5 kg of ribs. | With an existing slaughter record and that cut available, Save records the sale and updates the remaining meat. |
 
 Use demo data to try these examples. The exact reply wording may vary.

@@ -448,7 +448,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to save: 10 bottles milked, 5 sold to Bekim, and 2 bags of grain bought."
+      "exampleReply": "Milking: 10 bottles. Sale to Bekim: 5 bottles. Grain purchase: 2 bags."
     },
     {
       "lang": "en",
@@ -473,7 +473,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to save: 18 eggs collected and 6 sold to Agim."
+      "exampleReply": "Egg collection: 18 eggs. Sale to Agim: 6 eggs."
     },
     {
       "lang": "en",
@@ -498,7 +498,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to save 6 bottles. Check the Milk tab after saving."
+      "exampleReply": "Milking: 6 bottles. Check the Milk tab after saving."
     },
     {
       "lang": "en",
@@ -543,7 +543,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to log 180 kg of meat from Bardha."
+      "exampleReply": "Slaughter record for Bardha: 180 kg of meat."
     },
     {
       "lang": "en",
@@ -559,7 +559,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to log 160 kg of meat from The red steer."
+      "exampleReply": "Slaughter record for the red steer: 160 kg of meat."
     },
     {
       "lang": "en",
@@ -581,7 +581,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to save: 5 kg of ribs sold to Agim.",
+      "exampleReply": "Meat sale to Agim: 5 kg of ribs.",
       "contextOverrides": {
         "butchers": [
           {
@@ -618,7 +618,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to save: 3 kg of ribs kept.",
+      "exampleReply": "Household portion: 3 kg of ribs.",
       "contextOverrides": {
         "butchers": [
           {
@@ -653,7 +653,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to log Bardha's fever."
+      "exampleReply": "Health record for Bardha: fever."
     },
     {
       "lang": "en",
@@ -669,7 +669,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to log Bardha's breeding."
+      "exampleReply": "Breeding record for Bardha: artificial insemination."
     },
     {
       "lang": "en",
@@ -688,7 +688,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to log Bardha's vaccination, 600 denars."
+      "exampleReply": "Bardha's vaccination: 600 denars paid."
     },
     {
       "lang": "en",
@@ -705,7 +705,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to reserve 4 bottles for Agim."
+      "exampleReply": "Reservation for Agim: 4 bottles."
     },
     {
       "lang": "en",
@@ -721,7 +721,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to set milk stock to 0 bottles."
+      "exampleReply": "Milk stock correction: 0 bottles."
     },
     {
       "lang": "en",
@@ -739,7 +739,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to add Lule to the herd."
+      "exampleReply": "New calf: Lule."
     },
     {
       "lang": "en",
@@ -755,7 +755,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to record 20 hens and 2 roosters."
+      "exampleReply": "Flock count: 20 hens and 2 roosters."
     },
     {
       "lang": "en",
@@ -770,7 +770,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to add Bekim."
+      "exampleReply": "New customer: Bekim."
     },
     {
       "lang": "en",
@@ -786,7 +786,7 @@
         ],
         "unclear": []
       },
-      "exampleReply": "Ready to add Goat cheese."
+      "exampleReply": "New dairy product: goat cheese."
     },
     {
       "lang": "en",
@@ -840,7 +840,7 @@
           }
         ]
       },
-      "exampleReply": "Ready to save: 210 kg sold to Agim by live weight.",
+      "exampleReply": "Meat sale to Agim: 210 kg by live weight.",
       "expected": {
         "actions": [
           {
@@ -880,7 +880,7 @@
           }
         ]
       },
-      "exampleReply": "Ready to save: 90 kg kept.",
+      "exampleReply": "Household portion: 90 kg.",
       "expected": {
         "actions": [
           {
