@@ -670,3 +670,30 @@ button.msg.me:active { background: var(--pri-d); }
 .hist-open small { color: var(--ink2); font-size: 13px; }
 .hist-row.waiting .hist-open small { color: var(--warn-ink, #8a5a00); }
 .hist-row .iconbtn { color: var(--ink3); margin-right: 6px; }
+
+/* Login screens (login.js, Person 1) */
+.login { overflow-y: auto; align-items: flex-start; padding-top: max(24px, env(safe-area-inset-top)); }
+.login-box { margin: auto 0; gap: 12px; }
+.login-box h1 { font-size: 32px; }
+.login-box > p { margin-bottom: 0; }
+.login-tabs { display: flex; width: 100%; }
+.login-form { width: 100%; display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.login-form.card { padding: 16px; }
+.login-form h3 { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.login-form h3 svg { width: 20px; height: 20px; color: var(--pri); }
+.login .inp { width: 100%; font-size: 17px; }
+.login .inp.code { text-transform: uppercase; letter-spacing: .12em; font-weight: 700; }
+.pw-wrap { position: relative; display: block; }
+.pw-wrap .inp { padding-right: 48px; }
+.pw-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); color: var(--ink3); }
+.pw-eye.on { color: var(--pri); }
+.linkbtn { background: none; border: 0; color: var(--pri); font: inherit; font-weight: 650; padding: 8px; cursor: pointer; align-self: center; }
+.login-msg { width: 100%; padding: 10px 14px; border-radius: 12px; font-size: 15px; text-align: left; }
+.login-msg.bad { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+.login-msg.ok { background: var(--pri-soft); color: var(--ink); }
+.login-or { width: 100%; display: flex; align-items: center; gap: 10px; color: var(--ink3); font-size: 14px; }
+.login-or::before, .login-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.login-lang { display: flex; gap: 6px; margin-top: 6px; }
+.login-lang button { background: none; border: 0; color: var(--ink3); font: inherit; font-size: 14px; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+.login-lang button.on { color: var(--ink); font-weight: 700; background: var(--card); }
+.invite-code { font-size: 22px; letter-spacing: .14em; }

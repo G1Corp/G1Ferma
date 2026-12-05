@@ -80,7 +80,7 @@ const App = {
 
   refresh() { this.render(false); },
 
-  askLanguage() {
+  askLanguage(done) {
     const el = document.createElement('div');
     el.className = 'welcome';
     el.innerHTML = '<div class="welcome-box"><img src="icons/icon.svg" alt="" width="96" height="96"><h1>Ferma</h1>' +
@@ -94,6 +94,7 @@ const App = {
       el.remove();
       this.applyLang();
       this.render(true);
+      if (done) done();
     });
     document.body.appendChild(el);
   },
@@ -107,7 +108,9 @@ const App = {
     history.replaceState({ depth: 0 }, '');
     this.applyLang();
     this.render(true);
-    if (!S().lang) this.askLanguage();
+    // accounts (login.js): when Supabase is set up, log in and pick the farm before it opens
+    const login = () => (typeof Login !== 'undefined' ? Login.gate().then(() => this.render(true)) : null);
+    if (!S().lang) this.askLanguage(login); else login();
     document.body.classList.add('ready');
 
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

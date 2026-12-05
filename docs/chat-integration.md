@@ -164,13 +164,41 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 
 ## Person 5: Supabase and `sync.js`
 
-- `sync.js` is already loaded (last, before `app.js`). The Supabase client `<script>` is ready but commented out in `index.html`. Tell me (Person 1) when to turn it on, or just uncomment it. It loads from a CDN, so `sync.js` must still work when it fails to load offline (`typeof supabase === 'undefined'`).
+### Login (done by Person 1: `G1Ferma_app/js/login.js`)
+
+Accounts switch on as soon as `config.js` has `supabaseUrl` and `supabaseAnonKey`. Without them the app opens as before, with no login and data on that phone only.
+
+1. **Start-up:** language → **Hyr / Llogari e re** (email + password, "Harrove fjalëkalimin?") → the first time only, **Krijo një fermë** or **Bashkohu me kodin e ftesës** → the farm opens.
+2. **Settings → Llogaria:** the email, the farm and role, the invite code with **Ndaje** (share), and **Dil** (log out).
+3. **Offline:** if the Supabase library can't load (offline on the first open), the app opens anyway and works on the phone only.
+
+**Setting it up:** run [`supabase/login.sql`](../supabase/login.sql) once in the SQL Editor. It holds the plan's three tables, the access rules, and `create_farm` / `join_farm`. It's a proposal: review it and change what you need. Under Authentication → Providers, keep Email on; for the demo you can turn off "Confirm email". Then fill in the URL and anon key in `config.js`.
+
+**The interface the screens use.** `sync.js` may define its own, as a plain global or `window.FermaAuth`; otherwise login.js uses a default built on Supabase:
+
+| `FermaAuth.` | Does |
+| --- | --- |
+| `session()` | `null`, or `{ user: { id, email }, farm: { id, name, inviteCode, role } \| null }` |
+| `signIn(email, password)` / `signUp(email, password)` | `signUp` returns `{ needsConfirm }` |
+| `resetPassword(email)`, `signOut()` | |
+| `createFarm(name)` / `joinFarm(code)` | return the farm |
+
+Errors are thrown, and the screens turn them into plain words.
+
+**What sync.js gets:**
+- **One shared client:** the Supabase client is `window.fermaSupabase`. Reuse it rather than creating a second one, so there's one login session.
+- **Login:** `document` gets **`ferma:login`** (`detail = { user, farm }`) once the farm can open. Load the farm's records and start realtime there, then call `App.render(true)`.
+- **Log out:** you get **`ferma:logout`**. Stop syncing there. Clearing the phone's copy is your call: the next person to log in on this phone would otherwise see the last farm until your load replaces it.
+- **Current user:** `Login.state` holds `{ user, farm }`.
+
+
+- `sync.js` is loaded before `login.js` and `app.js`. login.js loads the Supabase library from the CDN only when accounts are on. If you need it earlier, uncomment the `<script>` in `index.html`. Either way `sync.js` must still work when it fails to load offline (`typeof supabase === 'undefined'`).
 - The chat's conversations are **not farm data**. They live in `localStorage['ferma-chat-sessions']` on the device (up to 30, 60 messages each) and must not be synced. Records saved from the chat go through `Store.save()` like any form, so your sync picks them up automatically.
 - The Supabase URL and anon key go in `config.js` (`FERMA_CONFIG.supabaseUrl` / `supabaseAnonKey`).
 
 ## Shared-file changes made for the chat (Person 1)
 
-- `index.html`: loads `config.js` first, then `actions.js`, `chat.js`, `sync.js`.
+- `index.html`: loads `config.js` first, then `actions.js`, `chat.js`, `sync.js`, `login.js`.
 - `app.js`: new `chat` tab, a new home screen `today` (`js/today.js`), and a **Produce** tab (`js/produce.js`) that groups Milk, Eggs, Dairy and Meat behind one switch. Old links (`#/milk`, `#/eggs`…) open Produce on that part.
   - Phones: **Today · Produce · Talk · Sales · More**. Talk is the big round mic in the middle; on the Talk screen that button records.
   - Computer: side menu Today, Talk, Produce, Sales, Calendar, Animals, Feed, Finances, Settings.
@@ -184,4 +212,4 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 - `app.css`: a "Chat tab" section at the end.
 - **Milk tab:** "Bottles we have" is the third number of the milk card. Tap it to count and correct it. It's the same number as in Sales.
 - **Today:** the money sold today includes meat sales.
-- `sw.js`: new files added, `CACHE` → `ferma-1.7.2`.
+- `sw.js`: new files added, `CACHE` → `ferma-1.8.0`.
