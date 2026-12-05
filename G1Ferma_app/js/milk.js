@@ -37,19 +37,16 @@ Views.milk = {
       : mode === 'week' ? fmtRange(r.from, r.to) : fmtMonth(r.from);
     const isNow = today >= r.from && today <= r.to;
 
-    // bottles we have now (milked − sold − used for dairy − corrections): not tied to the date switch below
-    const inStock = stockBottles(), reserved = reservedOf('milk');
-    const stockHtml = '<button type="button" class="card milk-stock" data-act="sale.stock" data-item="milk">' +
-      '<span class="ms-ic">' + icon('bottle') + '</span><span class="ms-main"><small>' + esc(t('inStock')) + '</small>' +
-      '<b>' + fmtNum(inStock, 0) + ' <em>' + esc(tn('bottle', inStock)) + '</em></b>' +
-      '<span class="ms-sub">= ' + fmtNum(round2(Math.max(0, stockLiters())), 1) + ' L' + (reserved > 0 ? ' · ' + esc(t('reservedSummary', { l: fmtNum(reserved, 0) })) : '') + '</span></span>' +
-      '<span class="btn small">' + icon('edit') + '<span>' + esc(t('countStock')) + '</span></span></button>';
+    // bottles we have now (milked − sold − used for dairy − corrections): tap to count them
+    const inStock = stockBottles();
+    const stockCell = '<button type="button" class="ms-cell" data-act="sale.stock" data-item="milk" aria-label="' + esc(t('inStock') + ': ' + inStock + ' · ' + t('countStock')) + '">' +
+      '<small>' + esc(t('inStock')) + '</small><b>' + fmtNum(inStock, 0) + icon('edit', 'ms-edit') + '</b></button>';
 
-    let html = stockHtml + '<div class="toolbar">' + periodNav(label, 'milk', isNow) +
+    let html = '<div class="toolbar">' + periodNav(label, 'milk', isNow) +
       segHtml('milk.mode', [{ value: 'day', label: t('day') }, { value: 'week', label: t('week') }, { value: 'month', label: t('month') }], mode) + '</div>';
 
     html += '<section class="card milk-hero"><div class="milk-nums"><div><small>' + esc(t('milked')) + '</small><b>' + fmtNum(liters) + ' L</b></div>' +
-      '<div><small>' + esc(t('bottlesFilled')) + '</small><b>' + fmtNum(Math.floor(bottles + 1e-9), 0) + '</b></div></div>' +
+      '<div><small>' + esc(t('bottlesFilled')) + '</small><b>' + fmtNum(Math.floor(bottles + 1e-9), 0) + '</b></div>' + stockCell + '</div>' +
       bottleShelf(liters) +
       '<div class="milk-foot"><span>' + esc(t('oneBottle')) + ' = <b>' + fmtNum(size, 2) + ' L</b></span>' +
       '<button class="btn small" data-act="milk.size">' + icon('edit') + '<span>' + esc(t('changeSize')) + '</span></button></div></section>';

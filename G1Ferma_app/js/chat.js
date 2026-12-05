@@ -13,9 +13,14 @@ ICONS.chat = '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 
 ICONS.send = '<path d="M4.5 12L20 4l-5.5 16-3-6.5z"/><path d="M11.5 13.5L20 4"/>';
 ICONS.speaker = '<path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>';
 ICONS.undo = '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>';
+ICONS.history = '<path d="M3.5 12a8.5 8.5 0 1 0 2.4-5.9"/><path d="M3 4v4.2h4.2"/><path d="M12 7.5V12l3 2"/>';
+ICONS.newChat = '<path d="M20 11.5v3a1.5 1.5 0 0 1-1.5 1.5H9l-5 4V5.5A1.5 1.5 0 0 1 5.5 4H12"/><path d="M18 2.5v6M15 5.5h6"/>';
 ICONS.refresh = '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>';
 
-const CHAT_LOG_KEY = 'ferma-chat-log';      // conversation, this device only (not farm data, not synced)
+const CHAT_SESSIONS_KEY = 'ferma-chat-sessions';  // conversations, this device only (not farm data, not synced)
+const CHAT_LOG_KEY = 'ferma-chat-log';      // the single conversation of older versions, moved into the list once
+const CHAT_MAX_SESSIONS = 30;               // older conversations are dropped
+const CHAT_NEW_AFTER_MS = 6 * 3600 * 1000;  // after this long without talking, a new conversation starts by itself
 const CHAT_CFG_KEY = 'ferma-chat-config';   // per-device override of FERMA_CONFIG (testing)
 const CHAT_MAX_LOG = 60;
 const CHAT_MEMORY_TURNS = 12;               // turns sent as history (user + assistant)
@@ -24,7 +29,9 @@ const CHAT_MAX_REC_MS = 60000;
 const CHAT_MIN_REC_MS = 700;
 
 const Chat = {
-  msgs: [],     // { id, who:'me'|'bot'|'err', text, at, voice?, actions?, unclear?, status?, raw?, audio? }
+  msgs: [],     // the open conversation: { id, who:'me'|'bot'|'err', text, at, voice?, actions?, unclear?, status?, raw?, audio? }
+  sessions: [], // conversations with at least one message, newest first: { id, at, openedAt?, msgs }
+  cur: null,    // the open conversation (not in sessions until its first message)
   busy: false,
   draft: '',
   rec: null,    // active recording
@@ -45,17 +52,119 @@ const Chat = {
     return c;
   },
 
-  /* ---------- Conversation log (localStorage) ---------- */
+  /* ---------- Conversations (localStorage, this device only) ----------
+     Each conversation has its own memory: the AI only sees the open one (see conversation()).
+     New one: the button, or by itself after CHAT_NEW_AFTER_MS without talking (the old one stays in History). */
   load() {
     if (this._loaded) return;
     this._loaded = true;
-    try { this.msgs = JSON.parse(localStorage.getItem(CHAT_LOG_KEY) || '[]') || []; } catch (e) { this.msgs = []; }
+    let list = null, current = null;
+    try { const d = JSON.parse(localStorage.getItem(CHAT_SESSIONS_KEY) || 'null'); if (d && Array.isArray(d.list)) { list = d.list; current = d.current; } } catch (e) { list = null; }
+    if (!list) {
+      let old = [];
+      try { old = JSON.parse(localStorage.getItem(CHAT_LOG_KEY) || '[]') || []; } catch (e) { old = []; }
+      list = old.length ? [{ id: uid(), at: old[0].at || Date.now(), msgs: old }] : [];
+      current = list.length ? list[0].id : null;
+    }
     // a request that was running when the app closed will never answer
-    this.msgs = this.msgs.filter(m => m.status !== 'waiting');
+    list.forEach(s => { s.msgs = (s.msgs || []).filter(m => m.status !== 'waiting'); });
+    this.sessions = list.filter(s => s.msgs.length);
+    const cur = this.sessions.find(s => s.id === current);
+    this.use(cur && Date.now() - Math.max(chatLastAt(cur), cur.openedAt || 0) < CHAT_NEW_AFTER_MS ? cur : null);
+    this._write();
+    try { localStorage.removeItem(CHAT_LOG_KEY); } catch (e) { /* blocked */ }
+  },
+  // open a conversation (null = a new, empty one)
+  use(s) {
+    this.cur = s || { id: uid(), at: Date.now(), msgs: [] };
+    this.msgs = this.cur.msgs;
+    this.draft = '';
   },
   persist() {
-    const keep = this.msgs.slice(-CHAT_MAX_LOG).map(m => { const c = Object.assign({}, m); delete c.raw; delete c.audio; return c; });
-    try { localStorage.setItem(CHAT_LOG_KEY, JSON.stringify(keep)); } catch (e) { /* full or blocked */ }
+    const s = this.cur;
+    if (!s) return;
+    s.msgs = this.msgs;
+    const i = this.sessions.indexOf(s);
+    if (this.msgs.length && i < 0) this.sessions.push(s);
+    if (!this.msgs.length && i >= 0) this.sessions.splice(i, 1);
+    this._write();
+  },
+  _write() {
+    this.sessions.sort((a, b) => chatLastAt(b) - chatLastAt(a));
+    while (this.sessions.length > CHAT_MAX_SESSIONS) {
+      const last = this.sessions.length - 1;
+      this.sessions.splice(this.sessions[last] === this.cur ? last - 1 : last, 1);
+    }
+    const strip = m => { const c = Object.assign({}, m); delete c.raw; delete c.audio; return c; };
+    const data = {
+      current: this.cur && this.sessions.includes(this.cur) ? this.cur.id : null,
+      list: this.sessions.map(s => ({ id: s.id, at: s.at, openedAt: s.openedAt, msgs: s.msgs.slice(-CHAT_MAX_LOG).map(strip) }))
+    };
+    try { localStorage.setItem(CHAT_SESSIONS_KEY, JSON.stringify(data)); } catch (e) { /* full or blocked */ }
+  },
+  canSwitch() {
+    if (this.busy || this.rec) { toast(t('chat_waitFirst')); return false; }
+    return true;
+  },
+  newSession() {
+    if (!this.canSwitch()) return;
+    Sheets.close();
+    if (!this.msgs.length) return;
+    this.use(null);
+    this.persist();
+    this.render();
+    toast(t('chat_newStarted'));
+  },
+  openSession(id) {
+    const s = this.sessions.find(x => x.id === id);
+    if (!s || !this.canSwitch()) return;
+    s.openedAt = Date.now();
+    this.use(s);
+    this._write();
+    Sheets.close();
+    this.render();
+  },
+  async deleteSession(id) {
+    const s = this.sessions.find(x => x.id === id);
+    if (!s || (s === this.cur && !this.canSwitch())) return;
+    if (!(await confirmDlg(t('chat_deleteAsk'), t('delete'), true))) return;
+    this.sessions = this.sessions.filter(x => x !== s);
+    if (s === this.cur) this.use(null);
+    this._write();
+    this.render();
+    this.paintHistory();
+  },
+  async deleteAll() {
+    if (!this.sessions.length || !this.canSwitch()) return;
+    if (!(await confirmDlg(t('chat_deleteAllAsk'), t('delete'), true))) return;
+    this.sessions = [];
+    this.use(null);
+    this._write();
+    Sheets.close();
+    this.render();
+  },
+  openHistory() {
+    Sheets.open({ title: t('chat_history'), html: '<div class="chat-hist"></div>', onMount: () => this.paintHistory() });
+  },
+  paintHistory() {
+    const box = $$('.chat-hist').pop();
+    if (!box) return;
+    const rows = this.sessions.map(s => {
+      const first = s.msgs.find(m => m.who === 'me');
+      const title = first ? (first.text || t('chat_voiceMsg')) : t('chat_voiceMsg');
+      const last = new Date(chatLastAt(s)), day = D.fmt(last);
+      const when = (day === D.today() ? t('today') : day === D.add(D.today(), -1) ? t('chat_yesterday') : fmtDate(day, 'short')) + ' ' + pad2(last.getHours()) + ':' + pad2(last.getMinutes());
+      const waiting = s.msgs.filter(m => m.status === 'pending').length;
+      const sub = [when, t('chat_turnsN', { n: s.msgs.filter(m => m.who === 'me').length })].concat(waiting ? [t('chat_waitingN', { n: waiting })] : []).join(' · ');
+      const now = s === this.cur;
+      return '<div class="hist-row' + (now ? ' now' : '') + (waiting ? ' waiting' : '') + '">' +
+        '<button type="button" class="hist-open" data-act="chat.openSession" data-id="' + s.id + '"><b>' + esc(title.length > 70 ? title.slice(0, 68) + '…' : title) + '</b>' +
+        '<small>' + (now ? '<span class="badge soft">' + esc(t('chat_openNow')) + '</span> ' : '') + esc(sub) + '</small></button>' +
+        '<button type="button" class="iconbtn" data-act="chat.deleteSession" data-id="' + s.id + '" aria-label="' + esc(t('delete')) + '">' + icon('trash') + '</button></div>';
+    }).join('');
+    box.innerHTML = '<button type="button" class="btn primary wide" data-act="chat.new"' + (this.msgs.length ? '' : ' disabled') + '>' + icon('newChat') + '<span>' + esc(t('chat_new')) + '</span></button>' +
+      (rows ? '<div class="hist-list">' + rows + '</div>' : '<p class="muted pad">' + esc(t('chat_noHistory')) + '</p>') +
+      (this.sessions.length > 1 ? '<button type="button" class="btn danger-ghost wide" data-act="chat.deleteAll">' + icon('trash') + '<span>' + esc(t('chat_deleteAll')) + '</span></button>' : '');
   },
   add(m) {
     m.id = m.id || uid();
@@ -214,6 +323,8 @@ const Chat = {
       delete this._retry[payload.errId];
       payload = payload.payload;
     } else {
+      // the app stayed open since yesterday: this starts a new conversation (the old one is in History)
+      if (this.msgs.length && Date.now() - chatLastAt(this.cur) > CHAT_NEW_AFTER_MS) { this.use(null); this.persist(); }
       mine = this.add(payload.audio
         ? { who: 'me', voice: true, secs: payload.secs || 0, text: '' }
         : { who: 'me', text: payload.text });
@@ -374,9 +485,11 @@ const Chat = {
       noStore: true
     });
   },
+  // empty the open conversation (it leaves History); saved records stay
   async clear() {
+    if (!this.msgs.length || !this.canSwitch()) return;
     if (!(await confirmDlg(t('chat_clearAsk'), t('chat_clear'), true))) return;
-    this.msgs = []; this._undo = {}; this._retry = {};
+    this.msgs = [];
     this.persist();
     Sheets.close();
     this.render();
@@ -398,6 +511,8 @@ function assistantTurn(m) {
   if ((m.actions || []).length) parts.push('[' + cardState(m.status) + ': ' + cardText(m) + ']');
   return parts.filter(Boolean).join(' ');
 }
+
+function chatLastAt(s) { const m = s.msgs[s.msgs.length - 1]; return (m && m.at) || s.at || 0; }
 
 function chatError(key, detail) { const e = new Error(detail || key); e.key = key; e.detail = detail; return e; }
 function audioExt(mime) { return /mp4|m4a|aac/.test(mime || '') ? 'm4a' : /ogg/.test(mime || '') ? 'ogg' : /mpeg|mp3/.test(mime || '') ? 'mp3' : 'webm'; }
@@ -546,7 +661,7 @@ const Habits = {
     } catch (e) { return {}; }
     // first time: learn from the chat history already on the device
     const h = {};
-    Chat.msgs.forEach((m, i) => { const next = Chat.msgs[i + 1]; if (m.who === 'me' && m.text && next && next.status === 'saved') this._bump(h, m.text, 1); });
+    (Chat.sessions.length ? Chat.sessions.map(s => s.msgs) : [Chat.msgs]).forEach(msgs => msgs.forEach((m, i) => { const next = msgs[i + 1]; if (m.who === 'me' && m.text && next && next.status === 'saved') this._bump(h, m.text, 1); }));
     this._write(h);
     return h;
   },
@@ -903,7 +1018,18 @@ Views.chat = {
 
     let html = '<div class="chat">';
     html += '<div class="chat-status"><span class="badge ' + (cfg.mock ? 'warn' : 'soft') + '">' + esc(cfg.mock ? t('chat_badgeMock') : t('chat_badgeLive')) + '</span>' +
-      '<button class="iconbtn" data-act="chat.settings" aria-label="' + esc(t('chat_connection')) + '">' + icon('settings') + '</button></div>';
+      '<span class="chat-tools">' +
+      '<button class="iconbtn" data-act="chat.history" aria-label="' + esc(t('chat_history')) + '" title="' + esc(t('chat_history')) + '">' + icon('history') + (Chat.sessions.length > 1 ? '<i class="tool-n">' + Chat.sessions.length + '</i>' : '') + '</button>' +
+      '<button class="iconbtn" data-act="chat.new" aria-label="' + esc(t('chat_new')) + '" title="' + esc(t('chat_new')) + '"' + (Chat.msgs.length ? '' : ' disabled') + '>' + icon('newChat') + '</button>' +
+      '<button class="iconbtn" data-act="chat.settings" aria-label="' + esc(t('chat_connection')) + '" title="' + esc(t('chat_connection')) + '">' + icon('settings') + '</button></span></div>';
+
+    // a card in another conversation still waits for Save: don't let it be forgotten
+    const elsewhere = Chat.sessions.filter(s => s !== Chat.cur && s.msgs.some(m => m.status === 'pending'))[0];
+    if (elsewhere) {
+      const d = D.fmt(new Date(chatLastAt(elsewhere)));
+      html += '<button type="button" class="chat-elsewhere" data-act="chat.openSession" data-id="' + elsewhere.id + '">' + icon('info') +
+        '<span>' + esc(t('chat_pendingElsewhere', { d: d === D.today() ? t('today').toLowerCase() : d === D.add(D.today(), -1) ? t('chat_yesterday').toLowerCase() : fmtDate(d, 'short') })) + '</span><b>' + esc(t('chat_open')) + '</b></button>';
+    }
 
     html += '<div class="chat-log" aria-live="polite">';
     if (!Chat.msgs.length) {
@@ -989,10 +1115,10 @@ Actions['chat.rec'] = () => Chat.startRec();
 Actions['chat.talk'] = () => (Chat.rec ? Chat.stopRec(false) : Chat.startRec());   // middle tab button on phones
 Actions['chat.recStop'] = () => Chat.stopRec(false);
 Actions['chat.recCancel'] = () => Chat.stopRec(true);
-Actions['chat.settings'] = () => {
-  Chat.openSettings();
-  // extra button in the sheet: clear the conversation
-  const fa = $('.sheet-wrap:last-of-type .form-actions');
-  if (fa) fa.insertAdjacentHTML('afterbegin', '<button type="button" class="btn danger-ghost" data-act="chat.clear">' + icon('trash') + '<span>' + esc(t('chat_clear')) + '</span></button>');
-};
+Actions['chat.settings'] = () => Chat.openSettings();
+Actions['chat.history'] = () => Chat.openHistory();
+Actions['chat.new'] = () => Chat.newSession();
+Actions['chat.openSession'] = d => Chat.openSession(d.id);
+Actions['chat.deleteSession'] = d => Chat.deleteSession(d.id);
+Actions['chat.deleteAll'] = () => Chat.deleteAll();
 Actions['chat.clear'] = () => Chat.clear();

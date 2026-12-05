@@ -644,12 +644,29 @@ button.msg.me:active { background: var(--pri-d); }
 .msg.bot.audio-only { padding: 6px; }
 .msg.bot.audio-only .speak { margin: 0; }
 
-/* Milk tab: bottles in stock now (Person 1) */
-.milk-stock { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; border: 0; }
-.milk-stock .ms-ic { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--c-milk) 14%, transparent); color: var(--c-milk); }
-.milk-stock .ms-ic svg { width: 26px; height: 26px; }
-.milk-stock .ms-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.milk-stock small { color: var(--ink2); font-weight: 600; font-size: 15px; }
-.milk-stock b { font-size: 30px; font-weight: 780; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.milk-stock b em { font-style: normal; font-size: 17px; font-weight: 650; color: var(--ink2); }
-.milk-stock .ms-sub { color: var(--ink2); font-size: 14px; }
+/* Milk tab: bottles in stock, the third number of the milk card (Person 1) */
+.milk-nums:has(.ms-cell) { grid-template-columns: repeat(3, 1fr); }
+.milk-nums .ms-cell { display: flex; flex-direction: column; align-items: flex-start; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.milk-nums .ms-cell b { display: inline-flex; align-items: center; gap: 6px; color: var(--c-milk); }
+.milk-nums .ms-cell .ms-edit { width: 18px; height: 18px; color: var(--ink3); }
+@media (max-width: 400px) { .milk-nums:has(.ms-cell) b { font-size: 28px; } .milk-nums:has(.ms-cell) small { font-size: 13px; } }
+
+/* Talk: conversations (Person 1) */
+.chat-tools { display: inline-flex; gap: 2px; }
+.chat-tools .iconbtn { position: relative; }
+.chat-tools .iconbtn[disabled] { opacity: .35; }
+.chat-tools .tool-n { position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--ink3); color: #fff; font: 700 10px/16px inherit; font-style: normal; }
+.chat-elsewhere { display: flex; align-items: center; gap: 10px; width: 100%; margin: 8px 0 0; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--warn, #c98a12) 45%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--warn, #c98a12) 10%, var(--card, #fff)); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.chat-elsewhere svg { flex: none; width: 20px; height: 20px; }
+.chat-elsewhere span { flex: 1; font-size: 15px; }
+.chat-elsewhere b { color: var(--pri); }
+.chat-hist { display: flex; flex-direction: column; gap: 12px; }
+.hist-list { display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: var(--card, #fff); }
+.hist-row { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line, #e7e3d8); }
+.hist-row:last-child { border-bottom: 0; }
+.hist-row.now { background: color-mix(in srgb, var(--pri) 7%, transparent); }
+.hist-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.hist-open b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-open small { color: var(--ink2); font-size: 13px; }
+.hist-row.waiting .hist-open small { color: var(--warn-ink, #8a5a00); }
+.hist-row .iconbtn { color: var(--ink3); margin-right: 6px; }

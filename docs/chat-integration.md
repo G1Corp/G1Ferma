@@ -165,7 +165,7 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 ## Person 5: Supabase and `sync.js`
 
 - `sync.js` is already loaded (last, before `app.js`). The Supabase client `<script>` is ready but commented out in `index.html`. Tell me (Person 1) when to turn it on, or just uncomment it. It loads from a CDN, so `sync.js` must still work when it fails to load offline (`typeof supabase === 'undefined'`).
-- The chat's conversation is **not farm data**. It lives in `localStorage['ferma-chat-log']` on the device and must not be synced. Records saved from the chat go through `Store.save()` like any form, so your sync picks them up automatically.
+- The chat's conversations are **not farm data**. They live in `localStorage['ferma-chat-sessions']` on the device (up to 30, 60 messages each) and must not be synced. Records saved from the chat go through `Store.save()` like any form, so your sync picks them up automatically.
 - The Supabase URL and anon key go in `config.js` (`FERMA_CONFIG.supabaseUrl` / `supabaseAnonKey`).
 
 ## Shared-file changes made for the chat (Person 1)
@@ -174,10 +174,14 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 - `app.js`: new `chat` tab, a new home screen `today` (`js/today.js`), and a **Produce** tab (`js/produce.js`) that groups Milk, Eggs, Dairy and Meat behind one switch. Old links (`#/milk`, `#/eggs`…) open Produce on that part.
   - Phones: **Today · Produce · Talk · Sales · More**. Talk is the big round mic in the middle; on the Talk screen that button records.
   - Computer: side menu Today, Talk, Produce, Sales, Calendar, Animals, Feed, Finances, Settings.
+- **Conversations:** Talk has **Conversations** (open or delete earlier ones, or delete all) and **New conversation** buttons.
+  - A new conversation also starts by itself after 6 hours without talking.
+  - Each conversation has its own memory: the AI only sees the open one.
+  - If a card in another conversation still waits for Save, a banner links to it.
 - Chat suggestions: built from the farm's own data (usual liters, regular buyers and what they take, who owes, last dairy) and from requests the farmer saved at least 3 times (numbers ignored, latest wording shown, kept in `localStorage["ferma-chat-habits"]`, not synced). One-off sentences and corrections never show. Tapping one fills the box with the first number selected, so the farmer only types the new amount.
 - `ui.js`: forms fold date (when it is today), currency and the optional note under **More details**. A field can opt in or out with `advanced: true | false`.
 - `i18n.js`: all `chat_*` strings plus `nav_chat`. **The Albanian wording needs a check by someone native, ideally the farmer.**
 - `app.css`: a "Chat tab" section at the end.
-- **Milk tab:** "Bottles we have" (stock now, liters, reserved) at the top, with **Count** to correct it. It's the same number as in Sales.
+- **Milk tab:** "Bottles we have" is the third number of the milk card. Tap it to count and correct it. It's the same number as in Sales.
 - **Today:** the money sold today includes meat sales.
-- `sw.js`: new files added, `CACHE` → `ferma-1.7.0`.
+- `sw.js`: new files added, `CACHE` → `ferma-1.7.1`.
