@@ -281,12 +281,14 @@ Actions['ev.recover'] = d => {
 const EvForms = {
   choose(init) {
     const mk = (type, sub, run) => ({ icon: EV_META[type].icon, color: EV_META[type].color, label: t('add_' + type), sub: t(sub), run: run || (() => this.open(type, init, true)) });
+    // a future day is selected: things that already happened start on today (they can't be in the future)
+    const past = init.date && init.date > D.today() ? D.today() : init.date;
     openChooser(t('whatToAdd'), [
       mk('milking', 'add_milking_sub'), mk('eggs', 'add_eggs_sub'),
-      mk('dairy', 'add_dairy_sub', () => DairyForm.open({ date: init.date, replace: true })),
+      mk('dairy', 'add_dairy_sub', () => DairyForm.open({ date: past, replace: true })),
       mk('sickness', 'add_sickness_sub'), mk('breeding', 'add_breeding_sub'),
       mk('vet', 'add_vet_sub'),
-      mk('feed', 'add_feed_sub', () => FeedForm.open({ date: init.date, replace: true })),
+      mk('feed', 'add_feed_sub', () => FeedForm.open({ date: past, replace: true })),
       mk('reserve', 'add_reserve_sub', () => ResForm.open({ date: init.date, replace: true })),
       mk('note', 'add_note_sub')
     ], { peek: 2 });
@@ -301,7 +303,8 @@ const EvForms = {
       AnimalForm.open({ type: 'cow' }, replace);
       return;
     }
-    const base = existing ? Object.assign({}, existing) : { type, date: init.date || D.today(), animalId: init.animalId || '', cur: S().cur };
+    const day = init.date && (type === 'note' || init.date <= D.today()) ? init.date : D.today();   // only notes may start on a future day
+    const base = existing ? Object.assign({}, existing) : { type, date: day, animalId: init.animalId || '', cur: S().cur };
     const cfg = this[type](base, existing);
     cfg.values = base;
     cfg.replace = replace;
@@ -449,7 +452,7 @@ const EvForms = {
   note() {
     return {
       fields: [
-        { key: 'date', label: t('date'), type: 'date', required: true },
+        { key: 'date', label: t('date'), type: 'date', required: true, future: true },   // a note can be a reminder
         { key: 'title', label: t('noteTitle'), type: 'text', required: true, placeholder: t('noteTitlePh') },
         { key: 'note', label: t('details'), type: 'textarea' }
       ]

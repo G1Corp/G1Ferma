@@ -405,7 +405,7 @@ const ResForm = {
             icon(itemInfo(existing.item).icon) + '<span>' + esc(t('giveNow')) + '</span></button>'
         },
         { key: 'personId', label: t('who'), type: 'person', required: true },
-        { key: 'date', label: t('forWhichDay'), type: 'date', required: true },
+        { key: 'date', label: t('forWhichDay'), type: 'date', required: true, future: true },
         ...itemFields(item0),
         {
           key: 'stock_info', type: 'info', render: v => {
