@@ -17,7 +17,7 @@ Farmer ─ types / speaks ─▶ chat.js ──POST──▶ n8n webhook (Person
 cd G1Ferma_app && ./start.sh      # open http://localhost:8080/?demo#/chat
 ```
 
-The middle tab (**Talk / Fol**) is the chat. When no webhook URL is set it runs in **Test mode**, using a small fake n8n built into `chat.js` (`Chat.mock`). The fake understands liters, eggs, "sold N bottles to X" and "paid N", in English and Albanian.
+The middle tab (**Talk / Fol**) is the chat. When no webhook URL is set it runs in **Test mode**, using a small fake n8n built into `chat.js` (`Chat.mock`). The fake understands liters, eggs, "sold N bottles to X" and "paid N", in English and Albanian. For anything else (kilos, meat, cheese) it asks instead of guessing. The live workflow address and secret are **not in the repo**: enter them on each device under **Talk → ⚙**.
 
 - `?mock`: forces test mode even if a webhook URL is set.
 - `?debug`: shows the raw n8n answer under each reply. It can also be turned on in the ⚙ sheet.
@@ -28,7 +28,7 @@ The middle tab (**Talk / Fol**) is the chat. When no webhook URL is set it runs 
 | Key | Who fills it | Notes |
 | --- | --- | --- |
 | `webhookUrl` | Person 2 | Use the **production** URL (`/webhook/…`), not `/webhook-test/…`. Leave it empty to stay in test mode. |
-| `webhookSecret` | Person 2 | Sent as the `X-Ferma-Secret` header. |
+| `webhookSecret` | Person 2 | Sent as the `X-Ferma-Secret` header (that exact name; any other name gets 403). |
 | `timeoutMs` | — | 45 s by default. Voice goes through STT → AI → TTS, so it is slow. |
 | `supabaseUrl`, `supabaseAnonKey` | Person 5 | Public values only. Never the `service_role` key. |
 
@@ -140,7 +140,13 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 | Failure | `throw new Error('…')` or return `{ ok: false, error: '…' }`. The farmer sees "Could not save: …" and the card stays, so they can try again or cancel. |
 | `newPerson` | Create the person in `Store.state.people` (`{ id: uid(), name, phone: '', note: '' }`) and use the new id. |
 
-`actions.js` is already loaded in `index.html`, before `chat.js`. Until `FermaActions` exists, Save shows "Saving from the chat is not ready yet (actions.js)". After a save the chat does not re-render other tabs; they render fresh when opened.
+**Done (`G1Ferma_app/js/actions.js`).** Each action is saved in the same shape its form would write (events, ledger, dairy, feed, misc, butchers, meatSales, reservations, stockAdj, animals, people, products, flock).
+- **All or nothing:** if one line is wrong (unknown cow or buyer id, meat part already taken, more kg than is left, missing number), nothing is saved. The farmer sees why and can tap the line to fix it.
+- **`undo()`** takes back exactly what that save added or changed, even if other things were saved after it.
+- **Buyers:** a `newPerson` is reused if someone with that name already exists, so the same new buyer is never added twice.
+- **Prices:** `price: null` uses the price from Settings or the product. `paid` becomes a payment linked to the sale, like "Paid now" in the forms.
+- **Meat:** the same checks as the meat form (side, parts already taken, kg left).
+- **Stock:** selling more than the app counts in stock is not blocked from the chat.
 
 **Action types:** the card shows and lets the farmer edit all 20 types in `prompts/farm-log.schema.json`: milking, eggs, sale, payment, dairy, feed, expense, income, note, slaughter, meatSale, meatKept, sickness, breeding, vet, reservation, stockCount, animal, flockCount, person, product. `apply()` has to handle each of them. Every case in `test-data/farm-log-cases.json` shows correctly on the card.
 
@@ -158,8 +164,8 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 - `app.js`: new `chat` tab, a new home screen `today` (`js/today.js`), and a **Produce** tab (`js/produce.js`) that groups Milk, Eggs, Dairy and Meat behind one switch. Old links (`#/milk`, `#/eggs`…) open Produce on that part.
   - Phones: **Today · Produce · Talk · Sales · More**. Talk is the big round mic in the middle; on the Talk screen that button records.
   - Computer: side menu Today, Talk, Produce, Sales, Calendar, Animals, Feed, Finances, Settings.
-- Chat suggestions: built from the farm's own data (usual liters, regular buyers and what they take, who owes, last dairy) and from sentences the farmer said before and saved. Tapping one fills the box with the first number selected, so the farmer only types the new amount.
+- Chat suggestions: built from the farm's own data (usual liters, regular buyers and what they take, who owes, last dairy) and from requests the farmer saved at least 3 times (numbers ignored, latest wording shown, kept in `localStorage["ferma-chat-habits"]`, not synced). One-off sentences and corrections never show. Tapping one fills the box with the first number selected, so the farmer only types the new amount.
 - `ui.js`: forms fold date (when it is today), currency and the optional note under **More details**. A field can opt in or out with `advanced: true | false`.
 - `i18n.js`: all `chat_*` strings plus `nav_chat`. **The Albanian wording needs a check by someone native, ideally the farmer.**
 - `app.css`: a "Chat tab" section at the end.
-- `sw.js`: new files added, `CACHE` → `ferma-1.6.6`.
+- `sw.js`: new files added, `CACHE` → `ferma-1.6.8`.

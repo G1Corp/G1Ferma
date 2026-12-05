@@ -163,13 +163,17 @@ const Chat = {
     if (liters != null) {
       actions.push({ type: 'milking', date, session: /evening|mbrëmje|darkë|darke/.test(s) ? 'evening' : /morning|mëngjes|mengjes/.test(s) ? 'morning' : null, liters, animalId: null });
     }
-    const sold = s.match(/(?:sold|shita|shiti)\s+(\d+(?:[.,]\d+)?)\s*(bottles?|shishe|eggs?|vezë|veze)?/);
+    let sold = s.match(/(?:sold|shita|shiti)\s+(\d+(?:[.,]\d+)?)\s*(bottles?|shishe|eggs?|vezë|veze)?/);
+    // kilos / meat / cheese: the fake can't tell what was sold, so it asks instead of guessing bottles
+    if (sold && !sold[2] && /^\s*(kg|kilo|kile|kilogram)|\b(meat|mish|cheese|djath|yogurt|kos)/.test(s.slice(sold.index + sold[0].length))) sold = null;
     const eggs = num(/(\d+)\s*(?:eggs?|vezë|veze)/);
     if (eggs != null && !(sold && /egg|vez/.test(sold[2] || ''))) actions.push({ type: 'eggs', date, count: eggs });
 
-    const who = text.match(/(?:\bto|\bte|\bpër|\bpaid by)\s+([A-ZÇË][\wçëÇË]+)/);
+    const who = text.match(/(?:\bto|\bte|\bpër|\bpaid by)\s+([a-zçë]+(?:\s+[a-zçë]+)?)/i);
     const w = who ? who[1].toLowerCase() : '';
-    const person = who ? base.context.people.find(p => p.name.toLowerCase() === w) || base.context.people.find(p => p.name.toLowerCase().split(/\s+/)[0] === w) : null;
+    const first = w.split(/\s+/)[0];
+    const person = who ? base.context.people.find(p => p.name.toLowerCase() === w) || base.context.people.find(p => p.name.toLowerCase().split(/\s+/)[0] === first) : null;
+    if (who) who[1] = who[1].replace(/\b\p{L}/gu, c => c.toUpperCase());  // "besar iseini" → "Besar Iseini" for a new buyer
     const paid = num(/(?:paid|pagoi|pagoj|dha)\s+(\d+(?:[.,]\d+)?)/);
     if (sold) {
       const a = { type: 'sale', date, item: /egg|vez/.test(sold[2] || '') ? 'eggs' : 'milk', qty: parseNum(sold[1]), price: null, cur, paid: paid || 0 };
@@ -255,6 +259,7 @@ const Chat = {
       const res = await api.apply(m.actions, { source: 'chat', transcript: m.transcript || '' });
       if (res && res.ok === false) throw new Error(res.error || 'apply failed');
       m.status = 'saved';
+      Habits.note(this.askedFor(m), 1);
       if (res && typeof res.undo === 'function') this._undo[id] = res.undo;
       this.persist();
       toast(t('saved'));
@@ -265,6 +270,12 @@ const Chat = {
     } finally {
       this._saving = false;
     }
+  },
+  // the farmer's sentence that led to this card
+  askedFor(m) {
+    const i = this.msgs.indexOf(m);
+    for (let j = i - 1; j >= 0; j--) if (this.msgs[j].who === 'me') return this.msgs[j].text || '';
+    return '';
   },
   cancel(id) {
     const m = this.find(id);
@@ -280,6 +291,7 @@ const Chat = {
       await fn();
       delete this._undo[id];
       m.status = 'pending';
+      Habits.note(this.askedFor(m), -1);
       this.persist();
       toast(t('chat_undone'));
       this.render();
@@ -468,22 +480,56 @@ function describeAction(a) {
   }
 }
 
+/* Habits: how often the farmer saved the same kind of request, kept on this device apart from the chat
+   log (clearing the chat keeps them). Numbers don't count, so "sold 6 bottles to Agim" and
+   "sold 4 bottles to Agim" are the same request; the suggestion uses the latest wording.
+   A request only becomes a suggestion once it was saved HABIT_MIN times, so one-off sentences never show. */
+const HABITS_KEY = 'ferma-chat-habits', HABIT_MIN = 3, HABIT_MAX_LEN = 60;
+const Habits = {
+  key(text) { return text.toLowerCase().replace(/\d+(?:[.,]\d+)?/g, '#').replace(/[^\p{L}#\s]/gu, ' ').replace(/\s+/g, ' ').trim(); },
+  // corrections ("no, 12 liters") and one-word answers to the helper's questions ("Bardha") are not requests
+  counts(text) { return text.split(' ').length >= 2 && !/^(no|not|jo|nuk|ne)\b/i.test(text); },
+  all() {
+    try {
+      const raw = localStorage.getItem(HABITS_KEY);
+      if (raw) return JSON.parse(raw) || {};
+    } catch (e) { return {}; }
+    // first time: learn from the chat history already on the device
+    const h = {};
+    Chat.msgs.forEach((m, i) => { const next = Chat.msgs[i + 1]; if (m.who === 'me' && m.text && next && next.status === 'saved') this._bump(h, m.text, 1); });
+    this._write(h);
+    return h;
+  },
+  _bump(h, text, step) {
+    text = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!text || !this.counts(text)) return;
+    const k = this.key(text), x = h[k] || { n: 0, text, at: 0 };
+    x.n = Math.max(0, x.n + step);
+    if (step > 0) { if (x.text !== text) x.prev = x.text; x.text = text; x.at = Date.now(); }
+    else if (x.text === text && x.prev) { x.text = x.prev; delete x.prev; }  // undo: back to the wording before
+    if (x.n) h[k] = x; else delete h[k];
+  },
+  _write(h) { try { localStorage.setItem(HABITS_KEY, JSON.stringify(h)); } catch (e) { /* storage full or blocked */ } },
+  note(text, step) { const h = this.all(); this._bump(h, text, step); this._write(h); },
+  top(n) {
+    return Object.values(this.all()).filter(x => x.n >= HABIT_MIN && x.text.length <= HABIT_MAX_LEN)
+      .sort((a, b) => b.n - a.n || b.at - a.at).slice(0, n).map(x => x.text);
+  }
+};
+
 /* Suggestions to start from, built from this farm's own data (usual liters, regular buyers and what
-   they usually take, who owes money) and from what the farmer said before and saved.
+   they usually take, who owes money) and from what the farmer says often (Habits).
    Tapping one only fills the box, with the first number selected, so it can be changed before sending. */
 function chatSuggestions() {
   const st = Store.state, out = [];
-  const add = x => { x = String(x || '').replace(/\s+/g, ' ').trim(); if (x && !out.some(o => o.toLowerCase() === x.toLowerCase())) out.push(x); };
+  // skip near-copies: "Sold 7 bottles to Agim, paid 420" after the habit "sold 7 bottles to agim"
+  const same = (a, b) => { const x = Habits.key(a), y = Habits.key(b); return x.startsWith(y) || y.startsWith(x); };
+  const add = x => { x = String(x || '').replace(/\s+/g, ' ').trim(); if (x && !out.some(o => same(o, x))) out.push(x); };
   const first = name => String(name || '').split(/[\s(]/)[0];
   const newest = list => list.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
-  // said before and saved (most often first, then most recent)
-  const said = {};
-  Chat.msgs.forEach((m, i) => {
-    const next = Chat.msgs[i + 1];
-    if (m.who === 'me' && m.text && next && next.status === 'saved') { const k = m.text.trim(); said[k] = { n: ((said[k] || {}).n || 0) + 1, i }; }
-  });
-  Object.keys(said).sort((a, b) => said[b].n - said[a].n || said[b].i - said[a].i).slice(0, 2).forEach(add);
+  // what the farmer says often (saved at least HABIT_MIN times), most frequent first
+  Habits.top(2).forEach(add);
 
   // milking for this time of day, with the usual amount
   const session = new Date().getHours() < 14 ? 'morning' : 'evening';
