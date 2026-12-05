@@ -527,6 +527,459 @@
         "unclear": []
       },
       "exampleReply": "You have 0 bottles in stock."
+    },
+    {
+      "lang": "en",
+      "text": "We slaughtered Bardha, live weight 420 kg, and got 180 kg of meat.",
+      "expected": {
+        "actions": [
+          {
+            "type": "slaughter",
+            "date": "2026-12-05",
+            "animalId": "a1",
+            "liveKg": 420,
+            "meatKg": 180
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to log 180 kg of meat from Bardha."
+    },
+    {
+      "lang": "en",
+      "text": "We slaughtered an unregistered animal called The red steer and got 160 kg of meat.",
+      "expected": {
+        "actions": [
+          {
+            "type": "slaughter",
+            "date": "2026-12-05",
+            "name": "The red steer",
+            "meatKg": 160
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to log 160 kg of meat from The red steer."
+    },
+    {
+      "lang": "en",
+      "text": "Sold 5 kg of left ribs from Bardha to Agim at 500 denars per kg. He paid 1000.",
+      "expected": {
+        "actions": [
+          {
+            "type": "meatSale",
+            "date": "2026-12-05",
+            "butcherId": "b1",
+            "part": "ribs",
+            "kg": 5,
+            "pricePerKg": 500,
+            "cur": "MKD",
+            "personId": "p1",
+            "paid": 1000,
+            "side": "L"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to save: 5 kg of ribs sold to Agim.",
+      "contextOverrides": {
+        "butchers": [
+          {
+            "id": "b1",
+            "name": "Bardha",
+            "animalId": "a1",
+            "date": "2026-12-04",
+            "liveKg": 420,
+            "meatKg": 180,
+            "kgLeft": 180,
+            "availableParts": {
+              "ribs": [
+                "L",
+                "R"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Kept 3 kg of left ribs from Bardha for our family.",
+      "expected": {
+        "actions": [
+          {
+            "type": "meatKept",
+            "date": "2026-12-05",
+            "butcherId": "b1",
+            "part": "ribs",
+            "kg": 3,
+            "side": "L"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to save: 3 kg of ribs kept.",
+      "contextOverrides": {
+        "butchers": [
+          {
+            "id": "b1",
+            "name": "Bardha",
+            "animalId": "a1",
+            "date": "2026-12-04",
+            "liveKg": 420,
+            "meatKg": 180,
+            "kgLeft": 180,
+            "availableParts": {
+              "ribs": [
+                "L",
+                "R"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Bardha has a fever.",
+      "expected": {
+        "actions": [
+          {
+            "type": "sickness",
+            "date": "2026-12-05",
+            "animalId": "a1",
+            "what": "fever"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to log Bardha's fever."
+    },
+    {
+      "lang": "en",
+      "text": "Bardha was artificially inseminated today.",
+      "expected": {
+        "actions": [
+          {
+            "type": "breeding",
+            "date": "2026-12-05",
+            "animalId": "a1",
+            "method": "ai"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to log Bardha's breeding."
+    },
+    {
+      "lang": "en",
+      "text": "The vet vaccinated Bardha and I paid 600 denars.",
+      "expected": {
+        "actions": [
+          {
+            "type": "vet",
+            "date": "2026-12-05",
+            "kind": "vaccine",
+            "what": "vaccination",
+            "animalId": "a1",
+            "cost": 600,
+            "cur": "MKD"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to log Bardha's vaccination, 600 denars."
+    },
+    {
+      "lang": "en",
+      "text": "Reserve 4 milk bottles for Agim today.",
+      "expected": {
+        "actions": [
+          {
+            "type": "reservation",
+            "date": "2026-12-05",
+            "item": "milk",
+            "qty": 4,
+            "personId": "p1"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to reserve 4 bottles for Agim."
+    },
+    {
+      "lang": "en",
+      "text": "Correct milk stock to zero bottles.",
+      "expected": {
+        "actions": [
+          {
+            "type": "stockCount",
+            "date": "2026-12-05",
+            "item": "milk",
+            "qty": 0
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to set milk stock to 0 bottles."
+    },
+    {
+      "lang": "en",
+      "text": "Register a female calf named Lule, daughter of Bardha.",
+      "expected": {
+        "actions": [
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "calf",
+            "name": "Lule",
+            "sex": "f",
+            "motherId": "a1"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to add Lule to the herd."
+    },
+    {
+      "lang": "en",
+      "text": "Set the flock count to 20 hens and 2 roosters.",
+      "expected": {
+        "actions": [
+          {
+            "type": "flockCount",
+            "date": "2026-12-05",
+            "hens": 20,
+            "roosters": 2
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to record 20 hens and 2 roosters."
+    },
+    {
+      "lang": "en",
+      "text": "Add a customer named Bekim.",
+      "expected": {
+        "actions": [
+          {
+            "type": "person",
+            "date": "2026-12-05",
+            "name": "Bekim"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to add Bekim."
+    },
+    {
+      "lang": "en",
+      "text": "Add a dairy product named Goat cheese, sold by the kilogram.",
+      "expected": {
+        "actions": [
+          {
+            "type": "product",
+            "date": "2026-12-05",
+            "name": "Goat cheese",
+            "unit": "kg"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to add Goat cheese."
+    },
+    {
+      "lang": "en",
+      "text": "Sold 5 kg of left ribs from Bardha to Agim.",
+      "contextOverrides": {
+        "butchers": [
+          {
+            "id": "b1",
+            "name": "Bardha",
+            "animalId": "a1",
+            "date": "2026-12-04",
+            "liveKg": 420,
+            "meatKg": 180,
+            "kgLeft": 180,
+            "availableParts": {
+              "ribs": [
+                "L",
+                "R"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask for the price per kg."
+        ]
+      },
+      "exampleReply": "How much per kilo?"
+    },
+    {
+      "lang": "en",
+      "text": "Sold Bardha's left half to Agim at 400 denars per kg of live weight.",
+      "contextOverrides": {
+        "butchers": [
+          {
+            "id": "b1",
+            "name": "Bardha",
+            "animalId": "a1",
+            "date": "2026-12-04",
+            "liveKg": 420,
+            "meatKg": 180,
+            "kgLeft": 180,
+            "availableParts": {
+              "half": [
+                "L",
+                "R"
+              ]
+            }
+          }
+        ]
+      },
+      "exampleReply": "Ready to save: 210 kg sold to Agim by live weight.",
+      "expected": {
+        "actions": [
+          {
+            "type": "meatSale",
+            "date": "2026-12-05",
+            "butcherId": "b1",
+            "part": "half",
+            "side": "L",
+            "basis": "live",
+            "kg": 210,
+            "pricePerKg": 400,
+            "cur": "MKD",
+            "personId": "p1"
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Kept Bardha's right half for home.",
+      "contextOverrides": {
+        "butchers": [
+          {
+            "id": "b1",
+            "name": "Bardha",
+            "animalId": "a1",
+            "date": "2026-12-04",
+            "liveKg": 420,
+            "meatKg": 180,
+            "kgLeft": 90,
+            "availableParts": {
+              "half": [
+                "R"
+              ]
+            }
+          }
+        ]
+      },
+      "exampleReply": "Ready to save: 90 kg kept.",
+      "expected": {
+        "actions": [
+          {
+            "type": "meatKept",
+            "date": "2026-12-05",
+            "butcherId": "b1",
+            "part": "half",
+            "side": "R",
+            "kg": 90
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Sold 5 kg of Bardha's left ribs to Agim at 500 denars per kilo.",
+      "contextOverrides": {
+        "butchers": [
+          {
+            "id": "b1",
+            "name": "Bardha",
+            "animalId": "a1",
+            "date": "2026-12-04",
+            "liveKg": 420,
+            "meatKg": 180,
+            "kgLeft": 180,
+            "availableParts": {
+              "ribs": [
+                "R"
+              ]
+            }
+          }
+        ]
+      },
+      "exampleReply": "The left ribs are taken. Did you mean the right ribs?",
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask whether the farmer meant the available right ribs."
+        ]
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Kept 8 kg of Bardha's minced meat.",
+      "contextOverrides": {
+        "butchers": [
+          {
+            "id": "b1",
+            "name": "Bardha",
+            "animalId": "a1",
+            "date": "2026-12-04",
+            "liveKg": 420,
+            "meatKg": 180,
+            "kgLeft": 5,
+            "availableParts": {
+              "minced": []
+            }
+          }
+        ]
+      },
+      "exampleReply": "Only 5 kg is left. How much did you keep?",
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask for a quantity within the 5 kg available."
+        ]
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Kept 3 kg of Bardha's ribs.",
+      "contextOverrides": {
+        "butchers": [
+          {
+            "id": "b1",
+            "name": "Bardha",
+            "animalId": "a1",
+            "date": "2026-12-04",
+            "liveKg": 420,
+            "meatKg": 180,
+            "kgLeft": 180,
+            "availableParts": {
+              "ribs": [
+                "L",
+                "R"
+              ]
+            }
+          }
+        ]
+      },
+      "exampleReply": "Left or right ribs?",
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask which side was kept."
+        ]
+      }
     }
   ]
 }

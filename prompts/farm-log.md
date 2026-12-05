@@ -45,6 +45,45 @@ the requested `lang` (use the message language if the preference is missing).
 - Note: use for an explicit diary note. An unsupported event is not a note
   unless the farmer requests that fallback.
 
+Additional farm entries:
+
+- Slaughter: record a completed slaughter using the matching animal ID or an
+  explicitly named unregistered animal. Include stated weights and cost.
+  Ask if the meat weight exceeds the live weight.
+- Meat sale or meat kept: match an existing slaughter record in
+  `context.butchers` by animal and date. Ask if the record is missing or
+  ambiguous. The app supplies liveKg, meatKg, kgLeft, and availableParts,
+  whose keys are usable cuts and whose values are permitted sides. An
+  empty side list means the cut has no side. If availability is missing,
+  ask to check the Meat tab before proposing a portion. If the requested
+  cut or side is absent, tell the farmer and ask which available cut or
+  side to use. Respect the farmer's stated side. For a paired cut with no
+  stated side, use the sole available side or ask when both are free.
+  Use `both` only when both sides were requested and are available.
+  The slaughter record must have a positive meat weight. Keep proposed
+  portions within kgLeft and never propose overlapping cuts from one
+  slaughter. For live basis compare the equivalent meat weight
+  (kg × meatKg / liveKg). Live basis applies only to whole animals or
+  halves with both weights recorded. If a whole or half has no stated kg,
+  use its recorded meat weight (or live weight when explicitly requested)
+  times its share: whole or both halves = 1, one half = 0.5. Round kg to
+  two decimals. Ask for kg for other cuts. A sale needs a price per kg,
+  and can have a known buyer ID, newPerson, or no buyer for cash sales.
+  Record household portions as meatKept. For a new slaughter and sale in
+  the same message, prepare the slaughter first and ask the farmer to save
+  it before recording the sale.
+- Sickness, breeding and vet: use existing animal IDs. The context's cows
+  list can include bulls and calves. Record only the reported symptoms,
+  breeding information, veterinary work and costs.
+- Reservation: require the intended day, buyer, item and quantity.
+  Apply the same units and name matching as for a sale.
+- Stock count: prepare a correction only for an explicit request to set the
+  current count. Use the absolute quantity in the item's configured unit.
+- Animal, person and product: create them when registration is clear.
+  Ask about ambiguous duplicates. Keep birthDate separate from today's date.
+- Flock count: record absolute hens and roosters, including zero. Ask for
+  either count if the farmer leaves it out.
+
 Use explicit MKD (denar) or EUR (euro), otherwise use the configured currency.
 Ask about other currencies. Match names to unique context entries, ignoring case and accounting for
 common grammatical inflections such as Albanian Agimit → Agim. Match
@@ -73,6 +112,12 @@ are also ready actions, mention them briefly before the current count.
 For an unsupported request, give one short explanation. Say “ready to save”
 before confirmation.
 
+Use `history` to interpret answers to your last question. If the farmer
+corrects an action in `pending`, return the full corrected list and
+`replacesPrevious: true`. Recheck every corrected action against the same
+rules. Keep corrections tied to their original date unless the farmer
+changes it.
+
 ## Handoff
 
 Person 2 passes the parsed object (rather than a JSON string) to the webhook
@@ -84,3 +129,15 @@ each case, replacing `text` and `lang` with the case values and merging
 any `contextOverrides` into the default context. Compare transcript exactly and check action types, IDs, dates, quantities,
 and other values. Compare free-text titles and questions by meaning. Treat
 an omitted sale price like null and an omitted paid amount like zero.
+
+### App integration for additional entries
+
+Person 4 maps slaughter to butchers and updates the linked animal's status
+on confirmation. Map meatSale and meatKept to meatSales and reuse the app's
+portion validation, side overlap checks, stock limits and referenced payment behavior. Sickness, breeding and
+vet are calendar events. Reservation is open on creation; stockCount is an
+absolute count that Ferma converts to a correction. Animal, flockCount,
+person and product use their native data records. Reuse existing form
+validation and defaults. Use the live slaughter availability already included by Chat.context().
+Revalidate at Save because the app's stock may have changed. The date on registry and flock actions is the log
+date, distinct from birthDate.

@@ -440,6 +440,1192 @@
               "title"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "slaughter"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "cur": {
+                "enum": [
+                  "MKD",
+                  "EUR"
+                ]
+              },
+              "cost": {
+                "type": "number",
+                "minimum": 0
+              },
+              "meatKg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "liveKg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "animalId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "animalId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "slaughter"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "cur": {
+                "enum": [
+                  "MKD",
+                  "EUR"
+                ]
+              },
+              "cost": {
+                "type": "number",
+                "minimum": 0
+              },
+              "meatKg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "liveKg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "meatSale"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "basis": {
+                "enum": [
+                  "live",
+                  "meat"
+                ]
+              },
+              "cur": {
+                "enum": [
+                  "MKD",
+                  "EUR"
+                ]
+              },
+              "kg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "paid": {
+                "type": "number",
+                "minimum": 0
+              },
+              "butcherId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pricePerKg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              },
+              "partOther": {
+                "type": "string",
+                "minLength": 1
+              },
+              "part": {
+                "enum": [
+                  "whole",
+                  "half",
+                  "frontQuarter",
+                  "hindQuarter",
+                  "leg",
+                  "shoulder",
+                  "ribs",
+                  "neck",
+                  "loin",
+                  "fillet",
+                  "brisket",
+                  "flank",
+                  "minced",
+                  "mixed",
+                  "offal",
+                  "head",
+                  "bones",
+                  "other"
+                ]
+              },
+              "side": {
+                "enum": [
+                  "L",
+                  "R",
+                  "both"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "butcherId",
+              "part",
+              "kg",
+              "pricePerKg",
+              "cur"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "part": {
+                      "enum": [
+                        "half",
+                        "frontQuarter",
+                        "hindQuarter",
+                        "leg",
+                        "shoulder",
+                        "ribs",
+                        "loin",
+                        "fillet",
+                        "flank"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "side"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "side"
+                    ]
+                  }
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "basis"
+                  ],
+                  "properties": {
+                    "basis": {
+                      "const": "live"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "part": {
+                      "enum": [
+                        "whole",
+                        "half"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "part": {
+                      "const": "other"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "partOther"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "meatSale"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "basis": {
+                "enum": [
+                  "live",
+                  "meat"
+                ]
+              },
+              "cur": {
+                "enum": [
+                  "MKD",
+                  "EUR"
+                ]
+              },
+              "kg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "paid": {
+                "type": "number",
+                "minimum": 0
+              },
+              "butcherId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pricePerKg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              },
+              "partOther": {
+                "type": "string",
+                "minLength": 1
+              },
+              "personId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "part": {
+                "enum": [
+                  "whole",
+                  "half",
+                  "frontQuarter",
+                  "hindQuarter",
+                  "leg",
+                  "shoulder",
+                  "ribs",
+                  "neck",
+                  "loin",
+                  "fillet",
+                  "brisket",
+                  "flank",
+                  "minced",
+                  "mixed",
+                  "offal",
+                  "head",
+                  "bones",
+                  "other"
+                ]
+              },
+              "side": {
+                "enum": [
+                  "L",
+                  "R",
+                  "both"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "butcherId",
+              "part",
+              "kg",
+              "pricePerKg",
+              "cur",
+              "personId"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "part": {
+                      "enum": [
+                        "half",
+                        "frontQuarter",
+                        "hindQuarter",
+                        "leg",
+                        "shoulder",
+                        "ribs",
+                        "loin",
+                        "fillet",
+                        "flank"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "side"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "side"
+                    ]
+                  }
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "basis"
+                  ],
+                  "properties": {
+                    "basis": {
+                      "const": "live"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "part": {
+                      "enum": [
+                        "whole",
+                        "half"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "part": {
+                      "const": "other"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "partOther"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "meatSale"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "basis": {
+                "enum": [
+                  "live",
+                  "meat"
+                ]
+              },
+              "cur": {
+                "enum": [
+                  "MKD",
+                  "EUR"
+                ]
+              },
+              "kg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "newPerson": {
+                "type": "string",
+                "minLength": 1
+              },
+              "paid": {
+                "type": "number",
+                "minimum": 0
+              },
+              "butcherId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pricePerKg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              },
+              "partOther": {
+                "type": "string",
+                "minLength": 1
+              },
+              "part": {
+                "enum": [
+                  "whole",
+                  "half",
+                  "frontQuarter",
+                  "hindQuarter",
+                  "leg",
+                  "shoulder",
+                  "ribs",
+                  "neck",
+                  "loin",
+                  "fillet",
+                  "brisket",
+                  "flank",
+                  "minced",
+                  "mixed",
+                  "offal",
+                  "head",
+                  "bones",
+                  "other"
+                ]
+              },
+              "side": {
+                "enum": [
+                  "L",
+                  "R",
+                  "both"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "butcherId",
+              "part",
+              "kg",
+              "pricePerKg",
+              "cur",
+              "newPerson"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "part": {
+                      "enum": [
+                        "half",
+                        "frontQuarter",
+                        "hindQuarter",
+                        "leg",
+                        "shoulder",
+                        "ribs",
+                        "loin",
+                        "fillet",
+                        "flank"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "side"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "side"
+                    ]
+                  }
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "basis"
+                  ],
+                  "properties": {
+                    "basis": {
+                      "const": "live"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "part": {
+                      "enum": [
+                        "whole",
+                        "half"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "part": {
+                      "const": "other"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "partOther"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "meatKept"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "partOther": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "butcherId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "part": {
+                "enum": [
+                  "whole",
+                  "half",
+                  "frontQuarter",
+                  "hindQuarter",
+                  "leg",
+                  "shoulder",
+                  "ribs",
+                  "neck",
+                  "loin",
+                  "fillet",
+                  "brisket",
+                  "flank",
+                  "minced",
+                  "mixed",
+                  "offal",
+                  "head",
+                  "bones",
+                  "other"
+                ]
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              },
+              "side": {
+                "enum": [
+                  "L",
+                  "R",
+                  "both"
+                ]
+              },
+              "basis": {
+                "enum": [
+                  "live",
+                  "meat"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "butcherId",
+              "part",
+              "kg"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "part": {
+                      "enum": [
+                        "half",
+                        "frontQuarter",
+                        "hindQuarter",
+                        "leg",
+                        "shoulder",
+                        "ribs",
+                        "loin",
+                        "fillet",
+                        "flank"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "side"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "side"
+                    ]
+                  }
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "basis"
+                  ],
+                  "properties": {
+                    "basis": {
+                      "const": "live"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "part": {
+                      "enum": [
+                        "whole",
+                        "half"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "part": {
+                      "const": "other"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "partOther"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "sickness"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "endDate": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "what": {
+                "type": "string",
+                "minLength": 1
+              },
+              "animalId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "animalId",
+              "what"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "breeding"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "bullId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "method": {
+                "enum": [
+                  "natural",
+                  "ai"
+                ]
+              },
+              "animalId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "animalId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "vet"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "what": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cur": {
+                "enum": [
+                  "MKD",
+                  "EUR"
+                ]
+              },
+              "cost": {
+                "type": "number",
+                "minimum": 0
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              },
+              "meds": {
+                "type": "string",
+                "minLength": 1
+              },
+              "animalId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "enum": [
+                  "visit",
+                  "med",
+                  "vaccine"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "kind",
+              "what"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "reservation"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "personId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "item": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              },
+              "qty": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "item",
+              "qty",
+              "personId"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "item": {
+                      "enum": [
+                        "milk",
+                        "eggs"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "qty": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "reservation"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "item": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              },
+              "newPerson": {
+                "type": "string",
+                "minLength": 1
+              },
+              "qty": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "item",
+              "qty",
+              "newPerson"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "item": {
+                      "enum": [
+                        "milk",
+                        "eggs"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "qty": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "stockCount"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "item": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              },
+              "qty": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "item",
+              "qty"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "item": {
+                      "enum": [
+                        "milk",
+                        "eggs"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "qty": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "animal"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "tag": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              },
+              "breed": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fatherId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "notes": {
+                "type": "string",
+                "minLength": 1
+              },
+              "animalType": {
+                "enum": [
+                  "cow",
+                  "bull",
+                  "calf"
+                ]
+              },
+              "birthDate": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "sex": {
+                "enum": [
+                  "f",
+                  "m"
+                ]
+              },
+              "motherId": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "animalType",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "flockCount"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "hens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "roosters": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "hens",
+              "roosters"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "person"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "phone": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "product"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "price": {
+                "type": "number",
+                "minimum": 0
+              },
+              "cur": {
+                "enum": [
+                  "MKD",
+                  "EUR"
+                ]
+              },
+              "unit": {
+                "enum": [
+                  "kg",
+                  "L",
+                  "pc",
+                  "jar"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "name",
+              "unit"
+            ],
+            "additionalProperties": false
           }
         ]
       }
@@ -450,6 +1636,9 @@
         "type": "string",
         "minLength": 1
       }
+    },
+    "replacesPrevious": {
+      "type": "boolean"
     }
   },
   "required": [

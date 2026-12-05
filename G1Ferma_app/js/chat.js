@@ -72,6 +72,27 @@ const Chat = {
       cows: st.animals.filter(a => (a.status || 'active') === 'active').map(a => ({ id: a.id, name: a.name || '', tag: a.tag || '', type: a.type })),
       people: st.people.map(p => ({ id: p.id, name: p.name || '' })),
       products: st.products.filter(p => p.active !== false).map(p => ({ id: p.id, name: productName(p), unit: p.unit })),
+      butchers: st.butchers.map(batch => {
+        const taken = meatTaken(batch.id);
+        const kgLeft = meatKgLeft(batch);
+        const availableParts = {};
+        if (kgLeft !== null && kgLeft >= MEAT_EPS) {
+          for (const part of MEAT_PARTS) {
+            if (MEAT_PAIRED.includes(part)) {
+              const sides = ['L', 'R'].filter(side => !meatClash(meatPieces(part, side), taken));
+              if (sides.length) availableParts[part] = sides;
+            } else if (!meatClash(meatPieces(part), taken)) {
+              availableParts[part] = [];
+            }
+          }
+        }
+        return {
+          id: batch.id, name: butcherName(batch), animalId: batch.animalId || null,
+          date: batch.date, liveKg: batch.liveKg || null, meatKg: batch.meatKg || null,
+          kgLeft, availableParts
+        };
+      }),
+      stock: { milkBottles: stockBottles() },
       currency: S().cur,
       bottleSize: bottleSize()
     };
