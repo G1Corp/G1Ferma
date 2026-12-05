@@ -14,7 +14,7 @@ Import: n8n → Workflows → ⋯ → Import from File.
 | Webhook | Header Auth credential **Ferma app secret** (name `X-Ferma-Secret`, matching Ferma) |
 | ElevenLabs speech-to-text / text-to-speech | Header Auth credential **ElevenLabs** (name `xi-api-key`) |
 | ElevenLabs text-to-speech | Replace `PUT_VOICE_ID_HERE` in the URL with the voice ID |
-| Call Gemini | Header Auth credential with name `x-goog-api-key`. Uses Gemini 2.5 Flash-Lite with the prompt and schema from `prompts/`. |
+| Call Gemini | Header Auth credential with name `x-goog-api-key`. Uses Gemini 3.5 Flash-Lite with the prompt and schema from `prompts/`. |
 
 The response follows the data contract plus one extra field: `audio`, the spoken reply as a `data:audio/mpeg;base64,…` URL (or `null`). The app can play it with `new Audio(answer.audio).play()`.
 
