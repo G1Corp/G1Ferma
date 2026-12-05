@@ -1,0 +1,532 @@
+{
+  "requestDefaults": {
+    "today": "2026-12-05",
+    "context": {
+      "cows": [
+        {
+          "id": "a1",
+          "name": "Bardha"
+        }
+      ],
+      "people": [
+        {
+          "id": "p1",
+          "name": "Agim"
+        },
+        {
+          "id": "p2",
+          "name": "Arta"
+        }
+      ],
+      "products": [
+        {
+          "id": "cheese",
+          "name": "Cheese",
+          "unit": "kg"
+        }
+      ],
+      "currency": "MKD",
+      "bottleSize": 1.5
+    }
+  },
+  "cases": [
+    {
+      "lang": "en",
+      "text": "Milked 14 liters this morning, sold 6 bottles of milk to Agim, he paid 300 denars.",
+      "expected": {
+        "actions": [
+          {
+            "type": "milking",
+            "date": "2026-12-05",
+            "session": "morning",
+            "liters": 14,
+            "animalId": null
+          },
+          {
+            "type": "sale",
+            "date": "2026-12-05",
+            "item": "milk",
+            "qty": 6,
+            "price": null,
+            "cur": "MKD",
+            "personId": "p1",
+            "paid": 300
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "sq",
+      "text": "Dje në mbrëmje mjela 8,5 litra nga Bardha.",
+      "expected": {
+        "actions": [
+          {
+            "type": "milking",
+            "date": "2026-12-04",
+            "session": "evening",
+            "liters": 8.5,
+            "animalId": "a1"
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "This morning we milked enough to fill 4 bottles.",
+      "expected": {
+        "actions": [
+          {
+            "type": "milking",
+            "date": "2026-12-05",
+            "session": "morning",
+            "liters": 6,
+            "animalId": null
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "mk",
+      "text": "Денес собрав 17 јајца.",
+      "expected": {
+        "actions": [
+          {
+            "type": "eggs",
+            "date": "2026-12-05",
+            "count": 17
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "sq",
+      "text": "I shita Agimit 12 vezë nga 10 denarë copa.",
+      "expected": {
+        "actions": [
+          {
+            "type": "sale",
+            "date": "2026-12-05",
+            "item": "eggs",
+            "qty": 12,
+            "price": 10,
+            "cur": "MKD",
+            "personId": "p1"
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Sold 2 kg of cheese to Mira for a total of 12 euros.",
+      "expected": {
+        "actions": [
+          {
+            "type": "sale",
+            "date": "2026-12-05",
+            "item": "cheese",
+            "qty": 2,
+            "price": 6,
+            "cur": "EUR",
+            "newPerson": "Mira"
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Sold 3 liters of milk to Agim.",
+      "expected": {
+        "actions": [
+          {
+            "type": "sale",
+            "date": "2026-12-05",
+            "item": "milk",
+            "qty": 2,
+            "price": null,
+            "cur": "MKD",
+            "personId": "p1"
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "mk",
+      "text": "Агим ми плати 500 денари вчера.",
+      "expected": {
+        "actions": [
+          {
+            "type": "payment",
+            "date": "2026-12-04",
+            "personId": "p1",
+            "amount": 500,
+            "cur": "MKD",
+            "dir": "in"
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "I paid Arta 20 euros.",
+      "expected": {
+        "actions": [
+          {
+            "type": "payment",
+            "date": "2026-12-05",
+            "personId": "p2",
+            "amount": 20,
+            "cur": "EUR",
+            "dir": "out"
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "sq",
+      "text": "Bëra 2 kg djathë me 12 litra qumësht.",
+      "expected": {
+        "actions": [
+          {
+            "type": "dairy",
+            "date": "2026-12-05",
+            "productId": "cheese",
+            "qty": 2,
+            "milkUsed": 12
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Bought 100 kg of hay from Luan for 2500 denars and haven't paid him.",
+      "expected": {
+        "actions": [
+          {
+            "type": "feed",
+            "date": "2026-12-05",
+            "kind": "hay",
+            "qty": 100,
+            "unit": "kg",
+            "total": 2500,
+            "cur": "MKD",
+            "supplier": "Luan",
+            "paid": false
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Spent 900 denars on tractor fuel.",
+      "expected": {
+        "actions": [
+          {
+            "type": "expense",
+            "date": "2026-12-05",
+            "title": "Tractor fuel",
+            "amount": 900,
+            "cur": "MKD"
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Received 50 euros in farm subsidy income.",
+      "expected": {
+        "actions": [
+          {
+            "type": "income",
+            "date": "2026-12-05",
+            "title": "Farm subsidy",
+            "amount": 50,
+            "cur": "EUR"
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Add a note: repaired the barn door.",
+      "expected": {
+        "actions": [
+          {
+            "type": "note",
+            "date": "2026-12-05",
+            "title": "Repaired the barn door"
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Sold some milk to Agim.",
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask how many bottles were sold."
+        ]
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Collected 12 eggs and milked 9 liters.",
+      "expected": {
+        "actions": [
+          {
+            "type": "eggs",
+            "date": "2026-12-05",
+            "count": 12
+          },
+          {
+            "type": "milking",
+            "date": "2026-12-05",
+            "liters": 9,
+            "animalId": null
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Milked 9 liters from Drita this morning.",
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask which registered cow Drita refers to."
+        ]
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Mira paid me 200 denars.",
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask which registered person Mira refers to."
+        ]
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Sold Agim 4 eggs at 1 US dollar each.",
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask for the price in MKD or EUR."
+        ]
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Sold 2 liters of milk to Agim.",
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask for the bottle count because the conversion is not exact."
+        ]
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Milked 11 liters yesterday.",
+      "expected": {
+        "actions": [
+          {
+            "type": "milking",
+            "date": "2026-12-04",
+            "liters": 11,
+            "animalId": null
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "sq",
+      "text": "Sot mjela 7 litra nga Bardha.",
+      "expected": {
+        "actions": [
+          {
+            "type": "milking",
+            "date": "2026-12-05",
+            "liters": 7,
+            "animalId": "a1"
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "mk",
+      "text": "Денес измолзив 6 литри млеко.",
+      "expected": {
+        "actions": [
+          {
+            "type": "milking",
+            "date": "2026-12-05",
+            "liters": 6,
+            "animalId": null
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Milked 10 bottles, sold 5 bottles of milk to Bekim, and bought 2 bags of grain from Luan on credit.",
+      "expected": {
+        "actions": [
+          {
+            "type": "milking",
+            "date": "2026-12-05",
+            "liters": 15,
+            "animalId": null
+          },
+          {
+            "type": "sale",
+            "date": "2026-12-05",
+            "item": "milk",
+            "qty": 5,
+            "price": null,
+            "cur": "MKD",
+            "newPerson": "Bekim"
+          }
+        ],
+        "unclear": [
+          "Ask for the total grain cost."
+        ]
+      },
+      "exampleReply": "How much did the 2 bags of grain cost?"
+    },
+    {
+      "lang": "en",
+      "text": "Milked 10 bottles, sold 5 bottles of milk to Bekim, and bought 2 bags of grain from Luan for 1200 denars on credit.",
+      "expected": {
+        "actions": [
+          {
+            "type": "milking",
+            "date": "2026-12-05",
+            "liters": 15,
+            "animalId": null
+          },
+          {
+            "type": "sale",
+            "date": "2026-12-05",
+            "item": "milk",
+            "qty": 5,
+            "price": null,
+            "cur": "MKD",
+            "newPerson": "Bekim"
+          },
+          {
+            "type": "feed",
+            "date": "2026-12-05",
+            "kind": "grain",
+            "qty": 2,
+            "unit": "bags",
+            "total": 1200,
+            "cur": "MKD",
+            "supplier": "Luan",
+            "paid": false
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to save: 10 bottles milked, 5 sold to Bekim, and 2 bags of grain bought."
+    },
+    {
+      "lang": "en",
+      "text": "Collected 18 eggs, sold 6 to Agim at 10 denars each, and he paid 60 denars.",
+      "expected": {
+        "actions": [
+          {
+            "type": "eggs",
+            "date": "2026-12-05",
+            "count": 18
+          },
+          {
+            "type": "sale",
+            "date": "2026-12-05",
+            "item": "eggs",
+            "qty": 6,
+            "price": 10,
+            "cur": "MKD",
+            "personId": "p1",
+            "paid": 60
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to save: 18 eggs collected and 6 sold to Agim."
+    },
+    {
+      "lang": "en",
+      "text": "How many bottles of milk do I have in stock?",
+      "expected": {
+        "actions": [],
+        "unclear": []
+      },
+      "exampleReply": "Check the Milk tab for your stock."
+    },
+    {
+      "lang": "en",
+      "text": "Milked 6 bottles today. How many bottles are in stock now?",
+      "expected": {
+        "actions": [
+          {
+            "type": "milking",
+            "date": "2026-12-05",
+            "liters": 9,
+            "animalId": null
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Ready to save 6 bottles. Check the Milk tab after saving."
+    },
+    {
+      "lang": "en",
+      "text": "How many bottles of milk do I have in stock?",
+      "contextOverrides": {
+        "stock": {
+          "milkBottles": 12
+        }
+      },
+      "expected": {
+        "actions": [],
+        "unclear": []
+      },
+      "exampleReply": "You have 12 bottles in stock."
+    },
+    {
+      "lang": "en",
+      "text": "How many bottles of milk do I have in stock?",
+      "contextOverrides": {
+        "stock": {
+          "milkBottles": 0
+        }
+      },
+      "expected": {
+        "actions": [],
+        "unclear": []
+      },
+      "exampleReply": "You have 0 bottles in stock."
+    }
+  ]
+}

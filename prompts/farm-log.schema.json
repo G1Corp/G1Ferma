@@ -1,0 +1,462 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "transcript": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reply": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "milking"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "session": {
+                "enum": [
+                  "morning",
+                  "evening"
+                ]
+              },
+              "liters": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "animalId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "liters"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "eggs"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "count"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "sale"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "item": {
+                "type": "string",
+                "minLength": 1
+              },
+              "qty": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "price": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "cur": {
+                "enum": [
+                  "MKD",
+                  "EUR"
+                ]
+              },
+              "paid": {
+                "type": "number",
+                "minimum": 0
+              },
+              "personId": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "item",
+              "qty",
+              "cur",
+              "personId"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "item": {
+                      "enum": [
+                        "milk",
+                        "eggs"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "qty": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "sale"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "item": {
+                "type": "string",
+                "minLength": 1
+              },
+              "qty": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "price": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "cur": {
+                "enum": [
+                  "MKD",
+                  "EUR"
+                ]
+              },
+              "paid": {
+                "type": "number",
+                "minimum": 0
+              },
+              "newPerson": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "item",
+              "qty",
+              "cur",
+              "newPerson"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "item": {
+                      "enum": [
+                        "milk",
+                        "eggs"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "qty": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "payment"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "personId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "cur": {
+                "enum": [
+                  "MKD",
+                  "EUR"
+                ]
+              },
+              "dir": {
+                "enum": [
+                  "in",
+                  "out"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "personId",
+              "amount",
+              "cur",
+              "dir"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "dairy"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "productId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "qty": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "milkUsed": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "productId",
+              "qty",
+              "milkUsed"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "feed"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1
+              },
+              "qty": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              },
+              "total": {
+                "type": "number",
+                "minimum": 0
+              },
+              "cur": {
+                "enum": [
+                  "MKD",
+                  "EUR"
+                ]
+              },
+              "supplier": {
+                "type": "string",
+                "minLength": 1
+              },
+              "paid": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "kind",
+              "qty",
+              "unit",
+              "total",
+              "cur",
+              "supplier",
+              "paid"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "expense"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "cur": {
+                "enum": [
+                  "MKD",
+                  "EUR"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "title",
+              "amount",
+              "cur"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "income"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "cur": {
+                "enum": [
+                  "MKD",
+                  "EUR"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "title",
+              "amount",
+              "cur"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "note"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "title"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "unclear": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "transcript",
+    "reply",
+    "actions",
+    "unclear"
+  ],
+  "additionalProperties": false
+}
