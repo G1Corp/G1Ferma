@@ -331,7 +331,6 @@ function personBalance(pid, cur) {
   for (const e of st.ledger) {
     if (e.personId !== pid) continue;
     if (isSale(e)) b += conv(saleTotal(e), e.cur, cur);
-    else if (e.type === 'purchaseDebt') b -= conv(e.amount, e.cur, cur);
     else if (e.type === 'pay') b += (e.dir === 'out' ? 1 : -1) * conv(e.amount, e.cur, cur);
   }
   for (const s of st.meatSales) if (s.personId === pid) b += conv(meatTotal(s), s.cur, cur);
@@ -398,23 +397,6 @@ function financeTotals(from, to, cur) {
   for (const e of st.events) if (e.type === 'vet' && e.cost && inRange(e.date, from, to)) exp.vet += conv(e.cost, e.cur, cur);
   for (const b of st.butchers) if (b.cost && inRange(b.date, from, to)) exp.butcher += conv(b.cost, b.cur, cur);
   for (const a of st.animals) if (a.bought && a.buyPrice > 0 && inRange(a.buyDate, from, to)) exp.animals += conv(a.buyPrice, a.cur, cur);
-  // Outgoing payments settle purchase debt first. Count only the portion
-  // that settles a purchase as an expense, on the date it was paid.
-  const outstanding = new Map();
-  const purchaseEntries = st.ledger.filter(e => e.type === 'purchaseDebt' || (e.type === 'pay' && e.dir === 'out'));
-  purchaseEntries.sort((a, b) => a.date.localeCompare(b.date) ||
-    Number(b.type === 'purchaseDebt') - Number(a.type === 'purchaseDebt'));
-  for (const e of purchaseEntries) {
-    const owed = outstanding.get(e.personId) || 0;
-    const amount = conv(e.amount, e.cur, cur);
-    if (e.type === 'purchaseDebt') {
-      outstanding.set(e.personId, owed + amount);
-    } else if (owed > 0) {
-      const payment = Math.min(owed, amount);
-      outstanding.set(e.personId, owed - payment);
-      if (inRange(e.date, from, to)) exp.animals += payment;
-    }
-  }
   const income = inc.milk + inc.eggs + inc.dairy + inc.meat + inc.other;
   const expense = exp.feed + exp.vet + exp.butcher + exp.animals + exp.other;
   return { inc, exp, income, expense, profit: income - expense };

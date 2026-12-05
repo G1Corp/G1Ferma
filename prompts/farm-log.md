@@ -41,12 +41,9 @@ the requested `lang` (use the message language if the preference is missing).
   recipient, direction, or link to a sale is ambiguous.
 - Dairy: match a configured product, use its configured unit, and record the
   liters of milk used. Ask if production quantity or milk usage is missing.
-- Feed: record the kind, quantity, unit, total cost, and whether the
-  purchase was paid. Include the supplier only if stated. Never ask for
-  a supplier. Use sack for a bag. If the farmer gives a price per bag or
-  other unit, multiply it by the quantity to get total. Ask about missing
-  required information and clarify partial payments before proposing a
-  feed record.
+- Feed: record the kind, quantity, unit, total cost, supplier, and whether the
+  purchase was paid. Ask about missing required information. Clarify partial
+  payments before proposing a feed record.
 - Expense and income: use a short title and the stated amount. An expense
   already captured as a feed purchase is one record.
 - Note: use for an explicit diary note. An unsupported event is not a note
@@ -96,18 +93,6 @@ Additional farm entries:
   current count. Use the absolute quantity in the item's configured unit.
 - Animal, person and product: create them when registration is clear.
   Ask about ambiguous duplicates. Keep birthDate separate from today's date.
-  When the farmer buys an animal, put the amount paid and currency on the
-  same animal action as `purchaseCost` and `cur`. A completed purchase at
-  a stated price counts as paid unless the farmer mentions credit or an
-  unpaid balance. Record the unpaid remainder as `purchaseDue` and include
-  the seller as `personId` or `newPerson` when money is owed. If the seller
-  or amount owed is missing, ask. For a partially paid purchase, include
-  both purchaseCost (amount paid) and purchaseDue (amount still owed).
-  For a fully unpaid purchase, omit purchaseCost. State paid and owed
-  amounts in the reply. Ferma records the expense and debt automatically
-  from the animal action. Later payments to the seller use a payment
-  action with direction out. For other purchases without a dedicated
-  record, use an expense action with the stated amount.
 - Flock count: record absolute hens and roosters, including zero. Ask for
   either count if the farmer leaves it out.
 

@@ -129,7 +129,7 @@ const FermaActions = (() => {
       const k = text(a.kind).toLowerCase();
       const known = FEED_TYPES.includes(k) && k !== 'other';
       let unit = text(a.unit).toLowerCase().replace(/s$/, '');
-      unit = { ton: 't', tonne: 't', kilo: 'kg', kilogram: 'kg', bag: 'sack' }[unit] || unit;
+      unit = { ton: 't', tonne: 't', kilo: 'kg', kilogram: 'kg' }[unit] || unit;
       tx.add('feed', {
         id: uid(), date: day(a.date), kind: known ? k : 'other', kindOther: known ? '' : (text(a.kindOther) || (k === 'other' ? '' : text(a.kind))),
         qty: num(a.qty, 'qty', { optional: true }) || '', unit: FEED_UNITS.includes(unit) ? unit : 'kg',
@@ -203,22 +203,11 @@ const FermaActions = (() => {
     animal(a, tx) {
       const type = ['cow', 'bull', 'calf'].includes(a.animalType) ? a.animalType : 'cow';
       const mother = a.motherId ? animal(a.motherId) : null, father = a.fatherId ? animal(a.fatherId) : null;
-      const name = need(a.name, 'name');
-      const paid = num(a.purchaseCost, 'purchaseCost', { optional: true, positive: true });
-      const due = num(a.purchaseDue, 'purchaseDue', { optional: true, positive: true });
-      const purchase = paid || due ? { bought: true, buyPrice: paid || null, cur: cur(a.cur), buyDate: day(a.date) } : {};
       tx.add('animals', {
-        id: uid(), type, name, tag: text(a.tag), birthDate: D.valid(a.birthDate) ? a.birthDate : '',
+        id: uid(), type, name: need(a.name, 'name'), tag: text(a.tag), birthDate: D.valid(a.birthDate) ? a.birthDate : '',
         breed: text(a.breed), sex: type === 'calf' ? (a.sex === 'm' ? 'm' : 'f') : type === 'bull' ? 'm' : 'f',
-        motherId: mother ? mother.id : '', fatherId: father ? father.id : '', status: 'active', notes: text(a.notes || a.note), ...purchase
+        motherId: mother ? mother.id : '', fatherId: father ? father.id : '', status: 'active', notes: text(a.notes || a.note)
       });
-      if (due) {
-        tx.add('ledger', {
-          id: uid(), type: 'purchaseDebt', personId: personOf(a, tx, true),
-          date: day(a.date), amount: due,
-          cur: cur(a.cur), title: t('chat_animalPurchase', { name })
-        });
-      }
     },
 
     flockCount(a, tx) {
