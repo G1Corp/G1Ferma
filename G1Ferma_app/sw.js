@@ -1,6 +1,6 @@
 /* Offline support: keeps a copy of the app files on the device.
    Change CACHE when the app files change so phones pick up the new version. */
-const CACHE = 'ferma-1.6.2';
+const CACHE = 'ferma-1.6.3';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/config.js', 'js/store.js', 'js/i18n.js', 'js/ui.js', 'js/calendar.js', 'js/animals.js', 'js/milk.js', 'js/eggs.js', 'js/dairy.js', 'js/sales.js',
