@@ -17,24 +17,6 @@ ICONS.history = '<path d="M3.5 12a8.5 8.5 0 1 0 2.4-5.9"/><path d="M3 4v4.2h4.2"
 ICONS.newChat = '<path d="M20 11.5v3a1.5 1.5 0 0 1-1.5 1.5H9l-5 4V5.5A1.5 1.5 0 0 1 5.5 4H12"/><path d="M18 2.5v6M15 5.5h6"/>';
 ICONS.refresh = '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>';
 
-/* Shown when n8n refuses the request because nobody is logged in (or the login expired).
-   Kept here so i18n.js does not have to change. The Albanian needs a check by a native speaker. */
-Object.assign(L, {
-  chat_errLogin: ['Log in to the farm to use the helper. If you are logged in, log out and in again.',
-    'Hyr në fermë për të përdorur ndihmësin. Nëse je brenda, dil dhe hyr përsëri.']
-});
-
-/* The farmer's login token (Supabase), sent to n8n so only farm members can use the helper.
-   Empty when accounts are off or nobody is logged in; supabase-js refreshes an expired token here. */
-async function chatLoginToken() {
-  const sb = window.fermaSupabase;
-  if (!sb || !sb.auth) return '';
-  try {
-    const { data } = await sb.auth.getSession();
-    return (data && data.session && data.session.access_token) || '';
-  } catch (e) { return ''; }
-}
-
 const CHAT_SESSIONS_KEY = 'ferma-chat-sessions';  // conversations, this device only (not farm data, not synced)
 const CHAT_LOG_KEY = 'ferma-chat-log';      // the single conversation of older versions, moved into the list once
 const CHAT_MAX_SESSIONS = 30;               // older conversations are dropped
@@ -256,8 +238,6 @@ const Chat = {
 
     const headers = { Accept: 'application/json' };
     if (cfg.webhookSecret) headers['X-Ferma-Secret'] = cfg.webhookSecret;
-    const token = await chatLoginToken();
-    if (token) headers.Authorization = 'Bearer ' + token;
     let body;
     if (payload.audio) {
       // multipart/form-data: the audio file + the same fields as the JSON request (context as a JSON string)
@@ -284,7 +264,6 @@ const Chat = {
     } finally {
       clearTimeout(timer);
     }
-    if (res.status === 401 && /"login"/.test(txt)) throw chatError('chat_errLogin', res.status + ' ' + txt.slice(0, 200));
     if (res.status === 401 || res.status === 403) throw chatError('chat_errSecret', res.status + ' ' + txt.slice(0, 200));
     if (!res.ok) throw chatError('chat_errServer', res.status + ' ' + txt.slice(0, 200));
     let json;

@@ -11,8 +11,7 @@ Import: n8n → Workflows → ⋯ → Import from File.
 
 | Node | Needs |
 |---|---|
-| Webhook | Header Auth credential **Ferma app secret** (name `X-Ferma-Secret`, matching Ferma). Allowed origins: `https://g1ferma.shop`, `http://localhost:8080`, `http://127.0.0.1:8080` |
-| Check login (Supabase) | Nothing: it uses the public Supabase URL and key (same as `config.js`) and the farmer's own login token from the app. Not a farm member → `401 {"error":"login"}` |
+| Webhook | Header Auth credential **Ferma app secret** (name `X-Ferma-Secret`, matching Ferma) |
 | ElevenLabs speech-to-text / text-to-speech | Header Auth credential **ElevenLabs** (name `xi-api-key`) |
 | ElevenLabs text-to-speech | Replace `PUT_VOICE_ID_HERE` in the URL with the voice ID |
 | Call Gemini | Header Auth credential with name `x-goog-api-key`. Uses Gemini 3.5 Flash-Lite with the prompt and schema from `prompts/`. |

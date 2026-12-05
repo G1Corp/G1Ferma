@@ -38,11 +38,9 @@ The middle tab (**Talk / Fol**) is the chat. When no webhook URL is set it runs 
 
 ## Person 2: the n8n webhook
 
-**Webhook node:** POST, *Respond: Using 'Respond to Webhook' node*. Allowed Origins (CORS): `https://g1ferma.shop,http://localhost:8080,http://127.0.0.1:8080`. The app sends custom headers, so the browser makes a CORS preflight (OPTIONS) first. n8n answers it when CORS is set on the node.
+**Webhook node:** POST, *Respond: Using 'Respond to Webhook' node*. Under Options → Allowed Origins (CORS), add `http://localhost:8080` and the hosted app address, or `*` while testing. The app sends a custom header, so the browser makes a CORS preflight (OPTIONS) first. n8n answers it when CORS is set on the node.
 
-**Two checks before anything else:**
-- **Secret:** the Webhook node's Header Auth checks `X-Ferma-Secret`. Missing → **401**, wrong → **403** (n8n's own answers), and the app shows "wrong secret".
-- **Login:** the app sends `Authorization: Bearer <Supabase access token>` of the logged-in farmer. The node **Check login (Supabase)** asks Supabase for the user's farms with that token. No farm (or no, expired or fake token) → **401** `{"error":"login"}`, and the app shows "Log in to the farm to use the helper". So only farm members can spend the ElevenLabs and Gemini credits, even if the secret leaks (it is readable on every phone). Test mode (no webhook URL) needs no login.
+**Check the secret first:** add an IF node on `{{$json.headers["x-ferma-secret"]}}`. If it is wrong, respond with **401**. The app then shows "wrong secret" instead of a vague error.
 
 ### Request A: text (`Content-Type: application/json`)
 
@@ -117,8 +115,7 @@ There is no `text` field. In the Webhook node, turn on **Binary Data** (property
 
 | n8n does | App shows |
 | --- | --- |
-| 401 with `{"error":"login"}` | "Log in to the farm to use the helper" |
-| Other 401 / 403 | "Not allowed (wrong secret)" |
+| 401 / 403 | "Not allowed (wrong secret)" |
 | Any other non-2xx | "The helper had a problem. Try again." + a **Try again** button (it resends the same text or audio) |
 | Takes longer than `timeoutMs` | "It took too long" + Try again |
 | Answer is not JSON | "The helper sent an answer the app cannot read" (turn on debug to see it) |
