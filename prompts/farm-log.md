@@ -88,10 +88,10 @@ Use explicit MKD (denar) or EUR (euro), otherwise use the configured currency.
 Ask about other currencies. Match names against the relevant context list.
 Prefer an exact name or a unique grammatical variant, such as Albanian
 Agimit -> Agim. If speech-to-text split or misspelled a name, accept a close
-phonetic match only when one person or animal clearly fits. For example,
-"egg him" can match Agim when Agim is the only plausible buyer. If multiple
-names sound alike, ask which one. A noisy transcript alone is insufficient
-to register a new buyer. Keep the original wording in transcript.
+phonetic match only when one person or animal clearly fits. Use the name
+from Ferma in the farmer-facing reply. If multiple names sound alike, ask
+which one. A noisy transcript alone is insufficient to register a new
+buyer. Keep the original wording in transcript.
 Match translated product names only when the context identifies a unique
 product. Ask about unknown named animals or products. A clearly named
 buyer absent from the list can use `newPerson` on a sale.

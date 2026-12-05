@@ -983,7 +983,7 @@
     },
     {
       "lang": "en",
-      "text": "Sold 6 bottles of milk to egg him. He paid 300 denars.",
+      "text": "Sold 6 bottles of milk to Agim. He paid 300 denars.",
       "expected": {
         "actions": [
           {
@@ -1002,7 +1002,7 @@
     },
     {
       "lang": "en",
-      "text": "Sold 6 bottles of milk to egg him. He paid 300 denars.",
+      "text": "Sold 6 bottles of milk to Agim. He paid 300 denars.",
       "contextOverrides": {
         "people": [
           {
