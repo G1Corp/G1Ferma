@@ -17,7 +17,7 @@ Farmer ─ types / speaks ─▶ chat.js ──POST──▶ n8n webhook (Person
 cd G1Ferma_app && ./start.sh      # open http://localhost:8080/?demo#/chat
 ```
 
-The middle tab (**Talk / Fol**) is the chat. When no webhook URL is set it runs in **Test mode**, using a small fake n8n built into `chat.js` (`Chat.mock`). The fake understands liters, eggs, "sold N bottles to X" and "paid N", in English and Albanian. For anything else (kilos, meat, cheese) it asks instead of guessing. The live workflow address is in `config.js`; the secret is **not in the repo**: enter it once per device under **Talk → ⚙** (the workflow also requires a farm login). To test against another n8n, override the address there too, or add `?mock` to force Test mode.
+The middle tab (**Talk / Fol**) is the chat. When no webhook URL is set it runs in **Test mode**, using a small fake n8n built into `chat.js` (`Chat.mock`). The fake understands liters, eggs, "sold N bottles to X" and "paid N", in English and Albanian. For anything else (kilos, meat, cheese) it asks instead of guessing. The live workflow address and secret are **not in the repo**: enter them on each device under **Talk → ⚙**.
 
 - `?mock`: forces test mode even if a webhook URL is set.
 - `?debug`: shows the raw n8n answer under each reply. It can also be turned on in the ⚙ sheet.
