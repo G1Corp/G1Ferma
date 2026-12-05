@@ -172,7 +172,9 @@ Accounts switch on as soon as `config.js` has `supabaseUrl` and `supabaseAnonKey
 2. **Settings → Llogaria:** the email, the farm and role, the invite code with **Ndaje** (share), and **Dil** (log out).
 3. **Offline:** if the Supabase library can't load (offline on the first open), the app opens anyway and works on the phone only.
 
-**Setting it up:** run [`supabase/login.sql`](../supabase/login.sql) once in the SQL Editor. It holds the plan's three tables, the access rules, and `create_farm` / `join_farm`. It's a proposal: review it and change what you need. Under Authentication → Providers, keep Email on; for the demo you can turn off "Confirm email". Then fill in the URL and anon key in `config.js`.
+**Set up (done by Person 5):** the database is [`supabase/schema.sql`](../supabase/schema.sql) and is live; `config.js` has the URL and the public key; "Confirm email" is off.
+
+**Sync (done, `js/sync.js`):** defines `FermaAuth` for the screens, and after every `Store.flush()` sends the records that changed. Other members' changes arrive live and the screen updates. Offline, changes wait on the phone (they survive closing the app) and go out when the internet is back. The same record changed on two phones: the last one sent wins. Language and calendar view stay per phone; prices, currency, bottle size and breeding days are shared by the farm. Logging out sends what is waiting, then clears the farm from the phone. Once synced, "Delete all data" and "Restore" are owner only, because they change the farm for everyone. The Supabase library is a copy in `js/vendor/supabase.js` (2.120.0), so the app also opens offline.
 
 **The interface the screens use.** `sync.js` may define its own, as a plain global or `window.FermaAuth`; otherwise login.js uses a default built on Supabase:
 

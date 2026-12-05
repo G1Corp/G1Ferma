@@ -20,6 +20,6 @@ const FERMA_CONFIG = {
   // so the app side can be built and demoed without the backend. Force it with ?mock in the URL.
 
   // ---- Supabase (Person 5) ----
-  supabaseUrl: '',           // e.g. 'https://<project>.supabase.co'
-  supabaseAnonKey: ''        // the public anon key
+  supabaseUrl: 'https://zgetqztquavcpdiorxoe.supabase.co',
+  supabaseAnonKey: 'sb_publishable_Rw7cWfoKO9FY53gb9s2M_A_zlAyu32f'   // the public (publishable) key: safe because of row-level security
 };

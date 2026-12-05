@@ -30,7 +30,7 @@ function loadSupabase() {
   });
 }
 
-/* ---------- Default FermaAuth on Supabase (tables and functions: supabase/login.sql) ---------- */
+/* ---------- Default FermaAuth on Supabase (tables and functions: supabase/schema.sql; sync.js brings its own FermaAuth, so this one is a fallback) ---------- */
 function defaultFermaAuth() {
   let client = null;
   const sb = () => {
