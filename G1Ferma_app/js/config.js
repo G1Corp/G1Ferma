@@ -12,8 +12,9 @@
 
 const FERMA_CONFIG = {
   // ---- n8n chat workflow (Person 2) ----
-  webhookUrl: '',            // e.g. 'https://<team>.app.n8n.cloud/webhook/ferma-chat'  (production URL, not /webhook-test/)
-  webhookSecret: '',         // sent as header X-Ferma-Secret; the workflow rejects requests without it
+  // Public on purpose: the workflow also checks the farmer's login (only farm members get answers).
+  webhookUrl: 'https://ferma.app.n8n.cloud/webhook/ferma-chat',   // production URL, not /webhook-test/
+  webhookSecret: '',         // sent as header X-Ferma-Secret; kept out of the repo: enter it once per device under Talk → ⚙
   timeoutMs: 45000,          // voice → STT → AI → TTS can take a while
 
   // When webhookUrl is empty the chat answers from a built-in fake n8n (chat.js, Chat.mock)
