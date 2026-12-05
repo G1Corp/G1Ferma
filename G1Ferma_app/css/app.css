@@ -553,3 +553,62 @@ body.chat-on #toast { bottom: calc(var(--tabs-h) + var(--safe-b) + var(--chatbar
   .chat-bar .inp { max-width: 980px; }
   body.chat-on #toast { bottom: calc(var(--chatbar-h) + 24px); }
 }
+
+/* ---------- Today / home (js/today.js) ---------- */
+.today-date { color: var(--ink2); font-size: 17px; font-weight: 600; margin-top: -8px; }
+.talk-cta { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: var(--radius); background: var(--pri); color: #fff; box-shadow: 0 6px 18px rgba(46, 111, 64, .3); }
+.talk-cta > span:not(.talk-cta-ic) { flex: 1; display: flex; flex-direction: column; }
+.talk-cta b { font-size: 20px; font-weight: 750; }
+.talk-cta small { font-size: 15px; opacity: .85; }
+.talk-cta-ic { display: inline-flex; align-items: center; justify-content: center; width: 54px; height: 54px; border-radius: 50%; background: rgba(255, 255, 255, .18); flex: none; }
+.talk-cta-ic .ic { width: 30px; height: 30px; }
+.talk-cta:active { background: var(--pri-d); }
+.big-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.big-act { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 120px; padding: 16px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); }
+.big-act b { font-size: 20px; font-weight: 750; }
+.big-act small { margin-top: -6px; color: var(--ink2); font-size: 15px; font-weight: 600; }
+.big-act-ic { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%; color: var(--c); background: color-mix(in srgb, var(--c) 14%, white); }
+.big-act-ic .ic { width: 28px; height: 28px; }
+.big-act:active { background: #f1efe7; transform: scale(.98); }
+.link-btn { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; padding: 6px 4px; color: var(--pri-d); font-weight: 650; margin-top: -4px; }
+.link-btn .ic { width: 20px; height: 20px; }
+.all-good { display: flex; align-items: center; gap: 10px; color: var(--good); font-weight: 650; padding: 4px 0; }
+@media (min-width: 900px) {
+  .big-acts { grid-template-columns: repeat(4, 1fr); max-width: 980px; }
+  .talk-cta { max-width: 980px; }
+}
+
+/* ---------- Short forms: "More details" fold (ui.js openForm) ---------- */
+.more-toggle { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 0 4px; color: var(--pri-d); font-weight: 650; border-top: 1px solid var(--line); }
+.more-toggle small { flex: 1; text-align: right; color: var(--ink3); font-weight: 600; font-size: 15px; }
+.more-toggle .ic { width: 20px; height: 20px; transition: transform .15s; }
+.more-toggle[aria-expanded="true"] .ic { transform: rotate(90deg); }
+.form-more { display: flex; flex-direction: column; gap: inherit; }
+
+/* ---------- Produce tab (js/produce.js) ---------- */
+.prod-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.prod-tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 78px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); font-weight: 650; font-size: 15px; color: var(--ink2); border: 2px solid transparent; }
+.prod-tabs button .ic { width: 28px; height: 28px; color: var(--c); }
+.prod-tabs button.on { border-color: var(--c); color: var(--ink); background: color-mix(in srgb, var(--c) 8%, white); }
+.produce-body { display: flex; flex-direction: column; gap: 14px; }
+@media (min-width: 900px) { .prod-tabs { max-width: 640px; } }
+
+/* ---------- Talk in the middle of the phone tab bar ---------- */
+#tabs button.tab-talk { color: var(--pri-d); }
+#tabs button.tab-talk .ic { box-sizing: content-box; width: 30px; height: 30px; padding: 13px; margin-top: -30px; border-radius: 50%; background: var(--pri); color: #fff; border: 4px solid var(--card); box-shadow: 0 4px 14px rgba(46, 111, 64, .35); }
+#tabs button.tab-talk.on .ic { background: var(--pri-d); stroke-width: 2.2; }
+
+/* ---------- Chat suggestions ---------- */
+.chat-sug-title { margin-top: 8px; font-weight: 650; color: var(--ink2) !important; }
+.chat-examples .chip { justify-content: flex-start; text-align: left; padding: 10px 16px; }
+.chat-bar { flex-wrap: wrap; }
+.chat-sugs { flex-basis: 100%; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px 2px; }
+.chat-sugs::-webkit-scrollbar { display: none; }
+.chat-sugs .chip { flex: none; color: var(--ink); background: var(--card); border-color: var(--line); font-size: 15px; }
+@media (min-width: 900px) { .chat-sugs { margin: 0 -32px; padding: 0 32px 2px; } }
+
+/* phones: on the Talk screen the middle tab is the mic, so the composer's own mic is not needed */
+@media (max-width: 899px) {
+  body.chat-on .chat-bar [data-act="chat.rec"] { display: none; }
+  body.chat-rec #tabs button.tab-talk .ic { background: var(--danger); animation: chat-pulse 1.4s infinite; }
+}

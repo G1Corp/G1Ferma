@@ -134,7 +134,11 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 ## Shared-file changes made for the chat (Person 1)
 
 - `index.html`: loads `config.js` first, then `actions.js`, `chat.js`, `sync.js`.
-- `app.js`: new `chat` tab. On phones the tab bar is **Calendar · Milk · Talk · Sales · More**, and Animals moved into More.
+- `app.js`: new `chat` tab, a new home screen `today` (`js/today.js`), and a **Produce** tab (`js/produce.js`) that groups Milk, Eggs, Dairy and Meat behind one switch. Old links (`#/milk`, `#/eggs`…) open Produce on that part.
+  - Phones: **Today · Produce · Talk · Sales · More**. Talk is the big round mic in the middle; on the Talk screen that button records.
+  - Computer: side menu Today, Talk, Produce, Sales, Calendar, Animals, Feed, Finances, Settings.
+- Chat suggestions: built from the farm's own data (usual liters, regular buyers and what they take, who owes, last dairy) and from sentences the farmer said before and saved. Tapping one fills the box with the first number selected, so the farmer only types the new amount.
+- `ui.js`: forms fold date (when it is today), currency and the optional note under **More details**. A field can opt in or out with `advanced: true | false`.
 - `i18n.js`: all `chat_*` strings plus `nav_chat`. **The Albanian wording needs a check by someone native, ideally the farmer.**
 - `app.css`: a "Chat tab" section at the end.
-- `sw.js`: new files added, `CACHE` → `ferma-1.4.0`.
+- `sw.js`: new files added, `CACHE` → `ferma-1.6.0`.

@@ -1,22 +1,26 @@
 'use strict';
 /* App shell: navigation between tabs, the Back button, language, start-up. */
 
+// Milk, eggs, dairy and meat are grouped in the Produce tab (produce.js, PRODUCE_TABS).
 const NAV = [
-  { id: 'chat', icon: 'chat' },
-  { id: 'calendar', icon: 'calendar' }, { id: 'animals', icon: 'cow' }, { id: 'milk', icon: 'bottle' }, { id: 'eggs', icon: 'egg' }, { id: 'dairy', icon: 'cheese' },
-  { id: 'sales', icon: 'users' },
-  { id: 'meat', icon: 'meat' }, { id: 'feed', icon: 'wheat' }, { id: 'finance', icon: 'chart' }, { id: 'settings', icon: 'settings' }
+  { id: 'today', icon: 'home' }, { id: 'chat', icon: 'chat' }, { id: 'produce', icon: 'produce' },
+  { id: 'sales', icon: 'users' }, { id: 'calendar', icon: 'calendar' }, { id: 'animals', icon: 'cow' },
+  { id: 'feed', icon: 'wheat' }, { id: 'finance', icon: 'chart' }, { id: 'settings', icon: 'settings' }
 ];
-// Chat sits in the middle of the phone tab bar; Animals moved to More to make room.
-const MOBILE_TABS = ['calendar', 'milk', 'chat', 'sales', 'more'];
-const MORE_TABS = ['animals', 'eggs', 'dairy', 'meat', 'feed', 'finance', 'settings'];
+// Phone tab bar: Today (home) · Produce · Talk (middle, big mic) · Sales · More.
+const MOBILE_TABS = ['today', 'produce', 'chat', 'sales', 'more'];
+const MORE_TABS = ['calendar', 'animals', 'feed', 'finance', 'settings'];
+// the nav button that is lit for a tab (e.g. a slaughtered animal's page lights Produce)
+const navOf = tab => (PRODUCE_TABS.includes(tab) ? 'produce' : tab);
 
 const App = {
   route: { tab: 'calendar', arg: null },
 
   parse() {
     const m = location.hash.replace(/^#\/?/, '').split('/');
-    return { tab: Views[m[0]] ? m[0] : 'calendar', arg: m[1] ? decodeURIComponent(m[1]) : null };
+    // #/milk, #/eggs, #/dairy, #/meat open the Produce tab on that part (a page inside, like meat/<id>, stays)
+    if (PRODUCE_TABS.includes(m[0]) && !m[1]) { Produce.set(m[0]); return { tab: 'produce', arg: null }; }
+    return { tab: Views[m[0]] ? m[0] : 'today', arg: m[1] ? decodeURIComponent(m[1]) : null };
   },
 
   go(path) {
@@ -35,9 +39,9 @@ const App = {
 
   applyLang() {
     document.documentElement.lang = S().lang || 'sq';
-    const navBtn = (id, ic) => '<button data-act="go" data-to="' + id + '" data-nav="' + id + '">' + icon(ic) + '<span>' + esc(t('nav_' + id)) + '</span></button>';
+    const navBtn = (id, ic, cls) => '<button data-act="go" data-to="' + id + '" data-nav="' + id + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + icon(ic) + '<span>' + esc(t('nav_' + id)) + '</span></button>';
     $('#side-nav').innerHTML = NAV.map(n => navBtn(n.id, n.icon)).join('');
-    $('#tabs').innerHTML = MOBILE_TABS.map(id => navBtn(id, id === 'more' ? 'grid' : NAV.find(n => n.id === id).icon)).join('');
+    $('#tabs').innerHTML = MOBILE_TABS.map(id => id === 'chat' ? navBtn(id, 'mic', 'tab-talk') : navBtn(id, id === 'more' ? 'grid' : NAV.find(n => n.id === id).icon)).join('');
     $('#brand-sub').textContent = t('appSub');
     $('#back').setAttribute('aria-label', t('back'));
   },
@@ -53,8 +57,8 @@ const App = {
     back.hidden = !(r.arg || MORE_TABS.includes(r.tab));
     back.classList.toggle('mobile-only', !r.arg);
 
-    const mobileTab = MORE_TABS.includes(r.tab) ? 'more' : r.tab;
-    $$('#side-nav [data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === r.tab));
+    const mobileTab = MORE_TABS.includes(r.tab) ? 'more' : navOf(r.tab);
+    $$('#side-nav [data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === navOf(r.tab)));
     $$('#tabs [data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === mobileTab));
     const due = backupIsDue();
     $$('[data-nav="settings"], [data-nav="more"]').forEach(b => b.classList.toggle('dot', due));
@@ -65,6 +69,9 @@ const App = {
     if (f) { fab.dataset.act = f.act; $('span', fab).textContent = f.label; }
     document.body.classList.toggle('has-fab', !!f);
     document.body.classList.toggle('chat-on', r.tab === 'chat');
+    // on the Talk screen the big middle button records instead of navigating
+    const talk = $('#tabs .tab-talk');
+    if (talk) talk.dataset.act = r.tab === 'chat' ? 'chat.talk' : 'go';
 
     const y = window.scrollY;
     view.render($('#view'), r.arg);

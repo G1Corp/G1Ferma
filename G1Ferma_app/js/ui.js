@@ -11,6 +11,7 @@ function esc(s) {
 }
 
 const ICONS = {
+  home: '<path d="M4 11l8-7 8 7v8.5a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19.5z"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   chev: '<path d="M9 6l6 6-6 6"/>',
@@ -229,11 +230,34 @@ function fieldHtml(f, vals) {
   return '<div class="field" data-key="' + f.key + '">' + label + inner + hint + '</div>';
 }
 
+/* Fields most people never change (date = today, currency, optional note) fold under "More details",
+   so a form shows only what matters. A field can opt in or out with `advanced: true | false`. */
+function isDetailField(f) {
+  if (f.advanced != null) return !!f.advanced;
+  return f.type === 'cur' || (f.key === 'note' && f.label === t('noteOptional')) || (f.key === 'date' && f.type === 'date' && f.label === t('date'));
+}
+function detailsSummary(fields, vals) {
+  const parts = [];
+  for (const f of fields) {
+    const v = vals[f.key];
+    if (f.type === 'date') parts.push(v === D.today() ? t('today') : D.valid(v) ? fmtDate(v, 'short') : '—');
+    else if (f.type === 'cur') parts.push(curLabel(v || S().cur));
+    else if (v && String(v).trim()) parts.push(t('withNote'));
+  }
+  return parts.join(' · ');
+}
+
 function openForm(cfg) {
   const fields = cfg.fields.filter(Boolean);
   const vals = Object.assign({}, cfg.values);
+  const detail = fields.filter(isDetailField);
+  const fold = detail.length > 0 && detail.length < fields.length;
+  const mainHtml = fields.filter(f => !fold || !isDetailField(f)).map(f => fieldHtml(f, vals)).join('');
+  const openAtStart = fold && detail.some(f => f.key === 'note' && vals.note && String(vals.note).trim());
   const html =
-    '<form class="form" novalidate>' + fields.map(f => fieldHtml(f, vals)).join('') +
+    '<form class="form" novalidate>' + mainHtml +
+    (fold ? '<button type="button" class="more-toggle" data-more aria-expanded="' + openAtStart + '"><span>' + esc(t('moreDetails')) + '</span><small data-more-sum></small>' + icon('chev') + '</button>' +
+      '<div class="form-more"' + (openAtStart ? '' : ' hidden') + '>' + detail.map(f => fieldHtml(f, vals)).join('') + '</div>' : '') +
     '<div class="form-actions">' +
     (cfg.onDelete ? '<button type="button" class="btn danger-ghost" data-fa="delete">' + icon('trash') + '<span>' + esc(t('delete')) + '</span></button>' : '') +
     (cfg.noSave ? '' : '<button type="submit" class="btn primary grow">' + icon('check') + '<span>' + esc(cfg.saveLabel || t('save')) + '</span></button>') +
@@ -254,6 +278,14 @@ function openForm(cfg) {
         if (typeof f.unit === 'function') { const u = $('.suffix, .stepper-unit', el); if (u) u.textContent = f.unit(vals); }
       }
       $$('[data-cur-suffix]', form).forEach(s => { s.textContent = CUR_SYMBOL[vals.cur || S().cur]; });
+      const sum = $('[data-more-sum]', form);
+      if (sum) sum.textContent = detailsSummary(detail.filter(f => !f.show || f.show(vals)), vals);
+    };
+    const showMore = open => {
+      const box = $('.form-more', form), btn = $('[data-more]', form);
+      if (!box) return;
+      box.hidden = !open;
+      btn.setAttribute('aria-expanded', open);
     };
 
     const api = {
@@ -292,6 +324,7 @@ function openForm(cfg) {
       changed(n);
     });
     form.addEventListener('click', e => {
+      if (e.target.closest('[data-more]')) { showMore($('.form-more', form).hidden); return; }
       const seg = e.target.closest('[data-seg]');
       if (seg) { api.set(seg.dataset.seg, seg.dataset.val); const fe = seg.closest('.field'); if (fe) fe.classList.remove('err'); changed(seg.dataset.seg); return; }
       const st = e.target.closest('[data-step]');
@@ -348,6 +381,7 @@ function openForm(cfg) {
         if (bad && !firstErr) firstErr = el;
       }
       if (firstErr) {
+        if (firstErr.closest('.form-more')) showMore(true);
         firstErr.scrollIntoView({ block: 'center', behavior: 'smooth' });
         toast(t('fillRequired'));
         return;

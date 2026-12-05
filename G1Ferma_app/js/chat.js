@@ -308,6 +308,7 @@ const Chat = {
 
   /* ---------- Drawing ---------- */
   render() {
+    document.body.classList.toggle('chat-rec', !!this.rec);
     if (App.route.tab === 'chat') Views.chat.render($('#view'));
   }
 };
@@ -380,6 +381,61 @@ function describeAction(a) {
   }
 }
 
+/* Suggestions to start from, built from this farm's own data (usual liters, regular buyers and what
+   they usually take, who owes money) and from what the farmer said before and saved.
+   Tapping one only fills the box, with the first number selected, so it can be changed before sending. */
+function chatSuggestions() {
+  const st = Store.state, out = [];
+  const add = x => { x = String(x || '').replace(/\s+/g, ' ').trim(); if (x && !out.some(o => o.toLowerCase() === x.toLowerCase())) out.push(x); };
+  const first = name => String(name || '').split(/[\s(]/)[0];
+  const newest = list => list.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+
+  // said before and saved (most often first, then most recent)
+  const said = {};
+  Chat.msgs.forEach((m, i) => {
+    const next = Chat.msgs[i + 1];
+    if (m.who === 'me' && m.text && next && next.status === 'saved') { const k = m.text.trim(); said[k] = { n: ((said[k] || {}).n || 0) + 1, i }; }
+  });
+  Object.keys(said).sort((a, b) => said[b].n - said[a].n || said[b].i - said[a].i).slice(0, 2).forEach(add);
+
+  // milking for this time of day, with the usual amount
+  const session = new Date().getHours() < 14 ? 'morning' : 'evening';
+  const milks = newest(st.events.filter(e => e.type === 'milking' && e.liters > 0));
+  const lastM = milks.find(e => e.session === session) || milks[0];
+  add(t('sug_milk', { l: fmtNum(lastM ? Math.round(lastM.liters * 2) / 2 : 10, 1), s: t('sug_' + session) }));
+
+  // regular buyers (last 60 days) and what they usually take
+  const since = D.add(D.today(), -60), count = {}, last = {};
+  for (const e of st.ledger) {
+    if (!isSale(e) || !e.personId || e.date < since || !personById(e.personId)) continue;
+    count[e.personId] = (count[e.personId] || 0) + 1;
+    if (!last[e.personId] || e.date >= last[e.personId].date) last[e.personId] = e;
+  }
+  Object.keys(count).sort((a, b) => count[b] - count[a]).slice(0, 2).forEach(pid => {
+    const e = last[pid], info = itemInfo(e.item), who = first(personName(pid)), m = saleTotal(e);
+    if (info.kind === 'milk') add(t(m ? 'sug_saleMilkPaid' : 'sug_saleMilk', { q: String(Math.round(e.qty || 1)), who, m: String(Math.round(m)) }));
+    else add(t('sug_saleOther', { q: qtyText(e.qty || 1, info.unit), what: info.kind === 'dairy' ? info.name.toLowerCase() : '', who }));
+  });
+
+  // eggs, with the usual count
+  if (typeof hasChickens === 'function' && hasChickens()) {
+    const le = newest(st.events.filter(e => e.type === 'eggs' && e.count > 0))[0];
+    add(t('sug_eggs', { n: le ? le.count : 20 }));
+  }
+
+  // the person who owes the most pays part of it
+  const debtor = st.people.map(p => ({ p, b: personBalance(p.id) })).filter(x => x.b > 0).sort((a, b) => b.b - a.b)[0];
+  // plain digits in amounts: '12.800' could be read as 12.8
+  if (debtor) add(t('sug_pay', { who: first(debtor.p.name), m: String(Math.max(100, Math.floor(debtor.b / 2 / 100) * 100)) }));
+
+  // dairy made, like last time
+  const ld = newest(st.dairy)[0], prod = ld && productById(ld.productId);
+  if (prod) add(t('sug_dairy', { q: qtyText(ld.qty || 1, prod.unit), what: productName(prod).toLowerCase() }));
+
+  if (out.length < 3) [t('chat_ex1'), t('chat_ex2'), t('chat_ex3')].forEach(add);
+  return out.slice(0, 6);
+}
+
 function chatBubble(m) {
   if (m.who === 'me') {
     const body = m.voice ? icon('mic') + '<span>' + (m.text ? esc(m.text) : '<i>' + esc(t('chat_voiceMsg')) + ' · ' + fmtSecs(m.secs || 0) + '</i>') + '</span>' : esc(m.text);
@@ -422,7 +478,8 @@ Views.chat = {
   render(el) {
     Chat.load();
     const cfg = Chat.config(), rec = Chat.rec;
-    const examples = [t('chat_ex1'), t('chat_ex2'), t('chat_ex3')];
+    const sugs = chatSuggestions();
+    const sugBtn = x => '<button type="button" class="chip" data-act="chat.fill" data-text="' + esc(x) + '">' + esc(x) + '</button>';
 
     let html = '<div class="chat">';
     html += '<div class="chat-status"><span class="badge ' + (cfg.mock ? 'warn' : 'soft') + '">' + esc(cfg.mock ? t('chat_badgeMock') : t('chat_badgeLive')) + '</span>' +
@@ -431,7 +488,7 @@ Views.chat = {
     html += '<div class="chat-log" aria-live="polite">';
     if (!Chat.msgs.length) {
       html += '<div class="chat-hello"><span class="chat-hello-ic">' + icon('mic') + '</span><h2>' + esc(t('chat_helloTitle')) + '</h2><p>' + esc(t('chat_helloText')) + '</p>' +
-        '<div class="chat-examples">' + examples.map(x => '<button class="chip" data-act="chat.example" data-text="' + esc(x) + '">“' + esc(x) + '”</button>').join('') + '</div></div>';
+        '<p class="chat-sug-title">' + esc(t('chat_sugTitle')) + '</p><div class="chat-examples">' + sugs.map(sugBtn).join('') + '</div></div>';
     } else {
       html += Chat.msgs.map(chatBubble).join('');
     }
@@ -444,7 +501,8 @@ Views.chat = {
         '<button class="mic-btn on" data-act="chat.recStop" aria-label="' + esc(t('chat_stopSend')) + '">' + icon('send') + '</button></div>';
     } else {
       const has = !!Chat.draft.trim(), dis = Chat.busy ? ' disabled' : '';
-      html += '<form class="chat-bar" id="chat-form"><textarea id="chat-input" class="inp" rows="1" placeholder="' + esc(t('chat_placeholder')) + '"' + dis + '>' + esc(Chat.draft) + '</textarea>' +
+      const row = Chat.msgs.length && !has && !Chat.busy ? '<div class="chat-sugs">' + sugs.map(sugBtn).join('') + '</div>' : '';
+      html += '<form class="chat-bar" id="chat-form">' + row + '<textarea id="chat-input" class="inp" rows="1" placeholder="' + esc(t('chat_placeholder')) + '"' + dis + '>' + esc(Chat.draft) + '</textarea>' +
         '<button type="submit" class="mic-btn send-btn" aria-label="' + esc(t('chat_send')) + '"' + (has ? '' : ' hidden') + dis + '>' + icon('send') + '</button>' +
         '<button type="button" class="mic-btn" data-act="chat.rec" aria-label="' + esc(t('chat_speak')) + '"' + (has ? ' hidden' : '') + dis + '>' + icon('mic') + '</button></form>';
     }
@@ -458,6 +516,8 @@ Views.chat = {
         const has = !!ta.value.trim();
         $('.send-btn', form).hidden = !has;
         $('[data-act="chat.rec"]', form).hidden = has;
+        const row = $('.chat-sugs', form); if (row) row.hidden = has;
+        fitBar();
         ta.style.height = 'auto';
         ta.style.height = Math.min(ta.scrollHeight, 140) + 'px';
       };
@@ -466,17 +526,34 @@ Views.chat = {
       form.addEventListener('submit', e => { e.preventDefault(); Chat.sendText(); });
       if (Chat.draft) sync();
     }
+    fitBar();
     requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
   }
 };
 
-Actions['chat.example'] = d => Chat.submit({ text: d.text });
+// the composer's height changes (suggestions, long text): keep the conversation clear of it
+function fitBar() {
+  const bar = $('.chat-bar');
+  if (bar) document.body.style.setProperty('--chatbar-h', bar.offsetHeight + 'px');
+}
+
+// fill the box with a suggestion and select its first number, so typing replaces the amount
+Actions['chat.fill'] = d => {
+  Chat.draft = d.text;
+  Chat.render();
+  const ta = $('#chat-input');
+  if (!ta) return;
+  ta.focus();
+  const m = /\d+(?:[.,]\d+)?/.exec(ta.value);
+  if (m) ta.setSelectionRange(m.index, m.index + m[0].length); else ta.setSelectionRange(ta.value.length, ta.value.length);
+};
 Actions['chat.save'] = d => Chat.save(d.id);
 Actions['chat.cancel'] = d => Chat.cancel(d.id);
 Actions['chat.undo'] = d => Chat.undo(d.id);
 Actions['chat.retry'] = d => { const p = Chat._retry[d.id]; if (p) Chat.submit(p); };
 Actions['chat.play'] = d => { const m = Chat.find(d.id); if (m && m.audio) playAudio(m.audio); };
 Actions['chat.rec'] = () => Chat.startRec();
+Actions['chat.talk'] = () => (Chat.rec ? Chat.stopRec(false) : Chat.startRec());   // middle tab button on phones
 Actions['chat.recStop'] = () => Chat.stopRec(false);
 Actions['chat.recCancel'] = () => Chat.stopRec(true);
 Actions['chat.settings'] = () => {
