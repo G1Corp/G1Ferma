@@ -980,6 +980,47 @@
           "Ask which side was kept."
         ]
       }
+    },
+    {
+      "lang": "en",
+      "text": "Sold 6 bottles of milk to egg him. He paid 300 denars.",
+      "expected": {
+        "actions": [
+          {
+            "type": "sale",
+            "date": "2026-12-05",
+            "item": "milk",
+            "qty": 6,
+            "price": null,
+            "cur": "MKD",
+            "personId": "p1",
+            "paid": 300
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Sold 6 bottles of milk to egg him. He paid 300 denars.",
+      "contextOverrides": {
+        "people": [
+          {
+            "id": "p1",
+            "name": "Agim Krasniqi"
+          },
+          {
+            "id": "p3",
+            "name": "Agim Berisha"
+          }
+        ]
+      },
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask which Agim bought the milk."
+        ]
+      }
     }
   ]
 }
