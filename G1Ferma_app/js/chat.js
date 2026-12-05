@@ -920,7 +920,7 @@ function editChatAction(msgId, i) {
       fields = [itemSelect(), { key: 'qty', label: t('chat_fQty'), type: 'number', required: true, unit: x => unitWord(itemInfo(x.item || 'milk').unit, 2) }];
       if (a.type === 'reservation') fields.push(
         ...whoFields,
-        { key: 'date', label: t('chat_fForDay'), type: 'date', required: true },
+        { key: 'date', label: t('chat_fForDay'), type: 'date', required: true, future: true },
         { key: 'repeatMonths', label: t('chat_repeatMonths'), type: 'number', positive: true }
       );
       break;
@@ -952,7 +952,7 @@ function editChatAction(msgId, i) {
     default:
       fields = [];
   }
-  if (!fields.some(f => f.key === 'date')) fields.push({ key: 'date', label: t('date'), type: 'date', required: true });
+  if (!fields.some(f => f.key === 'date')) fields.push({ key: 'date', label: t('date'), type: 'date', required: true, future: a.type === 'note' });
   if (!D.valid(v.date)) v.date = D.today();
 
   openForm({

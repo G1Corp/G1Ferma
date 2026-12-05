@@ -70,7 +70,7 @@ Views.animals = {
     facts.push([t('type'), t('type_' + a.type) + (a.type === 'calf' && a.sex ? ' (' + t(a.sex === 'm' ? 'male' : 'female') + ')' : '')]);
     if (a.tag) facts.push([t('tagNumber'), a.tag]);
     if (a.breed) facts.push([t('breed'), a.breed]);
-    if (D.valid(a.birthDate)) facts.push([t('born'), fmtDate(a.birthDate, 'long') + ' (' + ageText(a.birthDate) + ')']);
+    if (D.valid(a.birthDate)) { const age = ageText(a.birthDate); facts.push([t('born'), fmtDate(a.birthDate, 'long') + (age ? ' (' + age + ')' : '')]); }
     if (a.motherId && animalById(a.motherId)) facts.push([t('mother'), animalName(a.motherId), 'animals/' + a.motherId]);
     if (a.fatherId && animalById(a.fatherId)) facts.push([t('father'), animalName(a.fatherId), 'animals/' + a.fatherId]);
     if (a.bought) facts.push([t('bought'), [D.valid(a.buyDate) ? fmtDate(a.buyDate, 'long') : '', a.buyPrice > 0 ? fmtMoney(a.buyPrice, a.cur) : ''].filter(Boolean).join(' · ') || t('bought')]);
@@ -170,6 +170,7 @@ const AnimalForm = {
       onChange(v, key, api) {
         if (key === 'bought' && v.bought && !v.buyDate) api.set('buyDate', D.today());
       },
+      validate: v => (v.bought && D.valid(v.buyDate) && D.valid(v.birthDate) && v.buyDate < v.birthDate ? t('boughtBeforeBorn') : null),
       onSave(v) {
         const a = existing || { id: uid() };
         ['type', 'name', 'tag', 'birthDate', 'breed', 'motherId', 'fatherId', 'notes'].forEach(k => { a[k] = v[k] || ''; });

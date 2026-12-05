@@ -192,7 +192,8 @@ function fieldHtml(f, vals) {
         '<span class="suffix"' + (f.type === 'money' ? ' data-cur-suffix' : '') + '>' + esc(f.type === 'money' ? CUR_SYMBOL[vals.cur || S().cur] : (dyn(f.unit, vals) || '')) + '</span></div>';
       break;
     case 'date':
-      inner = '<input class="inp" id="' + id + '" name="' + f.key + '" type="date" value="' + esc(v || '') + '">';
+      // things that already happened can't be in the future; fields that plan ahead say future: true
+      inner = '<input class="inp" id="' + id + '" name="' + f.key + '" type="date" value="' + esc(v || '') + '"' + (f.future ? '' : ' max="' + D.today() + '"') + '>';
       break;
     case 'select':
       inner = '<select class="inp" id="' + id + '" name="' + f.key + '">' +
@@ -357,7 +358,7 @@ function openForm(cfg) {
       e.preventDefault();
       if (cfg.noSave) return;
       const out = Object.assign({}, vals);
-      let firstErr = null;
+      let firstErr = null, futureErr = false;
       for (const f of fields) {
         const el = fieldEl(f.key);
         if (!el || f.type === 'info') continue;
@@ -376,6 +377,10 @@ function openForm(cfg) {
             if (f.required && !v) bad = true;
           } else if (f.required && (v == null || v === '' || (f.positive && !(v > 0)))) bad = true;
           if (f.type === 'date' && v && !D.valid(v)) bad = true;
+          else if (f.type === 'date' && v && !f.future && v > D.today()) {
+            bad = true;
+            if (!firstErr) futureErr = true;
+          }
         }
         el.classList.toggle('err', bad);
         if (bad && !firstErr) firstErr = el;
@@ -383,7 +388,7 @@ function openForm(cfg) {
       if (firstErr) {
         if (firstErr.closest('.form-more')) showMore(true);
         firstErr.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        toast(t('fillRequired'));
+        toast(t(futureErr ? 'dateInFuture' : 'fillRequired'));
         return;
       }
       if (cfg.validate) {
