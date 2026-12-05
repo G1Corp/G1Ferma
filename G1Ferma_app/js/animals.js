@@ -1,6 +1,15 @@
 'use strict';
 /* Animals tab: cows, bulls and calves, with a page for each animal. */
 
+// texts for buying an animal (kept here, not in the shared i18n.js)
+Object.assign(L, {
+  boughtAnimal: ['Bought (not born here)', 'E blerë (jo e lindur këtu)'],
+  bought: ['Bought', 'E blerë'],
+  buyPriceOpt: ['Price paid (if you know it)', 'Çmimi i blerjes (nëse e di)'],
+  buyDate: ['Date bought', 'Data e blerjes'],
+  fin_animals: ['Buying animals', 'Blerje kafshësh']
+});
+
 const Herd = { filter: 'all' };
 const TYPE_COLOR = { cow: 'var(--pri)', bull: 'var(--c-bull)', calf: 'var(--c-note)' };
 
@@ -64,6 +73,7 @@ Views.animals = {
     if (D.valid(a.birthDate)) facts.push([t('born'), fmtDate(a.birthDate, 'long') + ' (' + ageText(a.birthDate) + ')']);
     if (a.motherId && animalById(a.motherId)) facts.push([t('mother'), animalName(a.motherId), 'animals/' + a.motherId]);
     if (a.fatherId && animalById(a.fatherId)) facts.push([t('father'), animalName(a.fatherId), 'animals/' + a.fatherId]);
+    if (a.bought) facts.push([t('bought'), [D.valid(a.buyDate) ? fmtDate(a.buyDate, 'long') : '', a.buyPrice > 0 ? fmtMoney(a.buyPrice, a.cur) : ''].filter(Boolean).join(' · ') || t('bought')]);
     if (a.notes) facts.push([t('notes'), a.notes]);
 
     let html = '<section class="card hero"><span class="avatar big" style="--c:' + TYPE_COLOR[a.type] + '">' + icon('cow') + '</span>' +
@@ -132,6 +142,9 @@ const AnimalForm = {
     const base = existing ? Object.assign({}, existing) : { type: init.type || 'cow', name: '', tag: '', birthDate: '', breed: '', sex: 'f', motherId: '', fatherId: '', status: 'active', notes: '' };
     if (!base.status) base.status = 'active';
     if (!base.sex) base.sex = 'f';
+    base.bought = !!base.bought;
+    if (!base.cur) base.cur = S().cur;
+    if (base.bought && !base.buyDate) base.buyDate = D.today();
     const breeds = Array.from(new Set(Store.state.animals.map(a => a.breed).filter(Boolean)));
     const notSelf = a => !existing || a.id !== existing.id;
     openForm({
@@ -147,14 +160,27 @@ const AnimalForm = {
         { key: 'breed', label: t('breed'), type: 'text', list: breeds, placeholder: t('breedPh') },
         { key: 'motherId', label: t('mother'), type: 'select', options: animalOpts(['cow'], t('notKnown'), base.motherId, notSelf) },
         { key: 'fatherId', label: t('father'), type: 'select', options: animalOpts(['bull'], t('notKnown'), base.fatherId, notSelf) },
+        { key: 'bought', label: t('boughtAnimal'), type: 'toggle' },
+        { key: 'buyPrice', label: t('buyPriceOpt'), type: 'money', show: v => !!v.bought },
+        { key: 'cur', label: t('currency'), type: 'cur', advanced: false, show: v => !!v.bought },
+        { key: 'buyDate', label: t('buyDate'), type: 'date', show: v => !!v.bought },
         existing && { key: 'status', label: t('status'), type: 'select', options: ['active', 'sold', 'slaughtered', 'died'].map(v => ({ value: v, label: t('status_' + v) })) },
         { key: 'notes', label: t('notes'), type: 'textarea' }
       ],
+      onChange(v, key, api) {
+        if (key === 'bought' && v.bought && !v.buyDate) api.set('buyDate', D.today());
+      },
       onSave(v) {
         const a = existing || { id: uid() };
         ['type', 'name', 'tag', 'birthDate', 'breed', 'motherId', 'fatherId', 'notes'].forEach(k => { a[k] = v[k] || ''; });
         a.sex = v.type === 'calf' ? v.sex : (v.type === 'bull' ? 'm' : 'f');
         a.status = v.status || 'active';
+        if (v.bought) {
+          a.bought = true;
+          a.buyPrice = v.buyPrice > 0 ? v.buyPrice : null;   // optional
+          a.cur = v.cur || S().cur;
+          a.buyDate = v.buyDate || D.today();
+        } else ['bought', 'buyPrice', 'cur', 'buyDate'].forEach(k => { delete a[k]; });
         if (!existing) Store.state.animals.push(a);
       },
       deleteMsg: t('confirmDeleteAnimal'),
