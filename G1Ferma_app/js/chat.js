@@ -640,7 +640,7 @@ function describeAction(a) {
       return { icon: info.icon, color: info.color, text: clean(t('chat_aStock', { q: qtyText(num0(a.qty), info.unit), what: info.kind === 'dairy' ? info.name : '' })) + day, warn: !chatItemOk(a.item || 'milk') };
     }
     case 'animal':
-      return { icon: 'cow', color: 'var(--c-bull)', text: t('chat_aAnimal', { type: t('type_' + (a.animalType || 'cow')).toLowerCase(), name: a.name || '' }) + (a.tag ? ' · ' + a.tag : ''), warn: (!!a.motherId && !animalById(a.motherId)) || (!!a.fatherId && !animalById(a.fatherId)) };
+      return { icon: 'cow', color: 'var(--c-bull)', text: t('chat_aAnimal', { type: t('type_' + (a.animalType || 'cow')).toLowerCase(), name: a.name || '' }) + (a.tag ? ' · ' + a.tag : '') + (a.purchaseCost != null ? ' · ' + t('chat_fPurchaseCost') + ': ' + money(a.purchaseCost, a.cur) : '') + (a.purchaseDue != null ? ' · ' + t('chat_fPurchaseDue') + ': ' + money(a.purchaseDue, a.cur) + ' · ' + (who() || '—') : ''), warn: (!!a.motherId && !animalById(a.motherId)) || (!!a.fatherId && !animalById(a.fatherId)) };
     case 'flockCount':
       return { icon: 'hen', color: 'var(--c-egg)', text: t('chat_aFlock', { h: fmtNum(num0(a.hens), 0), r: fmtNum(num0(a.roosters), 0) }) };
     case 'person':
@@ -824,7 +824,7 @@ function editChatAction(msgId, i) {
       const k = String(v.kind || '').toLowerCase();
       if (!FEED_TYPES.includes(k) || k === 'other') { v.kindOther = v.kindOther || (k === 'other' ? '' : v.kind || ''); v.kind = 'other'; } else v.kind = k;
       let u = String(v.unit || '').toLowerCase().replace(/s$/, '');
-      u = { ton: 't', tonne: 't', kilo: 'kg', kilogram: 'kg' }[u] || u;
+      u = { ton: 't', tonne: 't', kilo: 'kg', kilogram: 'kg', bag: 'sack' }[u] || u;
       v.unit = FEED_UNITS.includes(u) ? u : 'kg';
       v.paid = v.paid !== false;
       fields = [
@@ -909,7 +909,12 @@ function editChatAction(msgId, i) {
         { key: 'animalType', label: t('chat_fWhat'), type: 'seg', options: ['cow', 'bull', 'calf'].map(k => ({ value: k, label: t('type_' + k) })) },
         { key: 'name', label: t('name'), type: 'text', required: true },
         { key: 'tag', label: t('chat_fTag'), type: 'text' },
-        { key: 'motherId', label: t('mother'), type: 'select', options: animalOptions(['cow'], t('notKnown')) }];
+        { key: 'motherId', label: t('mother'), type: 'select', options: animalOptions(['cow'], t('notKnown')) },
+        { key: 'purchaseCost', label: t('chat_fPurchaseCost'), type: 'money', positive: true },
+        { key: 'purchaseDue', label: t('chat_fPurchaseDue'), type: 'money', positive: true },
+        { ...whoFields[0], label: t('chat_fPurchaseSeller'), show: x => num0(x.purchaseDue) > 0 },
+        { ...whoFields[1], show: x => num0(x.purchaseDue) > 0 && x.who === '__new' },
+        { ...cur, show: x => num0(x.purchaseCost) > 0 || num0(x.purchaseDue) > 0 }];
       break;
     case 'flockCount':
       fields = [{ key: 'hens', label: t('chat_fHens'), type: 'number', required: true }, { key: 'roosters', label: t('chat_fRoosters'), type: 'number', required: true }];
@@ -938,6 +943,7 @@ function editChatAction(msgId, i) {
     deleteMsg: t('chat_removeAsk'),
     noStore: true,   // only the card changes; the farm data waits for "Yes, save"
     validate: out => {
+      if (a.type === 'animal' && num0(out.purchaseDue) > 0 && !out.who) return t('fillRequired');
       if (fields.some(f => f.key === 'who') && out.who === '__new' && !(out.newName || '').trim()) return t('fillRequired');
       if (a.type === 'slaughter' && !out.animalId && !(out.name || '').trim()) return t('fillRequired');
       return null;
