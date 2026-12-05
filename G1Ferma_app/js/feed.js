@@ -61,9 +61,6 @@ const FeedForm = {
     const existing = init.id ? byId('feed', init.id) : null;
     const base = existing ? Object.assign({}, existing, { paid: existing.paid !== false }) : { date: init.date || D.today(), kind: 'hay', kindOther: '', qty: '', unit: 'bale', total: '', cur: S().cur, supplier: '', paid: true, note: '' };
     const suppliers = Array.from(new Set(Store.state.feed.map(f => f.supplier).filter(Boolean)));
-    // price for one unit: only on the form, linked to the total (amount × price = total); the record keeps qty and total
-    const numText = n => String(n).replace('.', numLocale() === 'de-DE' ? ',' : '.');
-    base.unitPrice = num0(base.qty) > 0 && num0(base.total) > 0 ? numText(round2(num0(base.total) / num0(base.qty))) : '';
     openForm({
       title: t(existing ? 'editFeed' : 'addFeed'),
       replace: init.replace,
@@ -74,19 +71,13 @@ const FeedForm = {
         { key: 'date', label: t('date'), type: 'date', required: true },
         { key: 'qty', label: t('howMuch'), type: 'number' },
         { key: 'unit', label: t('unit'), type: 'seg', options: FEED_UNITS.map(u => ({ value: u, label: tn('unit_' + u, 2) })) },
-        { key: 'unitPrice', label: v => t('feedUnitPrice', { u: tn('unit_' + v.unit, 1) }), type: 'money' },
         { key: 'total', label: t('totalPaid'), type: 'money', required: true, positive: true },
         { key: 'cur', label: t('currency'), type: 'cur' },
+        { key: 'per_info', type: 'info', render: v => { const q = num0(v.qty), tot = num0(v.total); return q > 0 && tot > 0 ? '<span class="pill-info">' + icon('info') + esc(fmtMoney(tot / q, v.cur, true) + ' / ' + tn('unit_' + v.unit, 1)) + '</span>' : ''; } },
         { key: 'supplier', label: t('boughtFrom'), type: 'text', list: suppliers },
         { key: 'paid', label: t('alreadyPaid'), type: 'toggle' },
         { key: 'note', label: t('noteOptional'), type: 'textarea' }
       ],
-      onChange(v, key, api) {
-        const q = num0(v.qty), p = num0(v.unitPrice), tot = num0(v.total);
-        // amount or price changed → new total; total changed → new price for one
-        if ((key === 'qty' || key === 'unitPrice') && q > 0 && p > 0) api.set('total', numText(round2(q * p)));
-        else if (key === 'total' && q > 0 && tot > 0) api.set('unitPrice', numText(round2(tot / q)));
-      },
       onSave(v) {
         const f = existing || { id: uid() };
         ['date', 'kind', 'kindOther', 'qty', 'unit', 'total', 'cur', 'supplier', 'note'].forEach(k => { f[k] = v[k] == null ? '' : v[k]; });
