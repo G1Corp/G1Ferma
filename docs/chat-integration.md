@@ -1,0 +1,140 @@
+# Chat integration — how your part plugs into the chat
+
+Owner: Person 1. The chat tab is `G1Ferma_app/js/chat.js`. This page says exactly what it sends, what it expects back, and what it calls, so Persons 2, 3, 4 and 5 can build against it without waiting.
+The data contract itself is in [`Farm-Voice-Log-Hackathon-Plan.md`](Farm-Voice-Log-Hackathon-Plan.md#data-contract); this page adds the details the plan left open.
+
+```
+Farmer ─ types / speaks ─▶ chat.js ──POST──▶ n8n webhook (Person 2, AI by Person 3)
+                             │  ◀── { transcript, reply, actions, unclear, audio? }
+                             ▼
+                    confirmation card ── "Yes, save" ──▶ FermaActions.apply(actions)  (Person 4, actions.js)
+                                                              └─▶ Store.save() ──▶ sync.js ──▶ Supabase (Person 5)
+```
+
+## Try it now (no backend needed)
+
+```sh
+cd G1Ferma_app && ./start.sh      # open http://localhost:8080/?demo#/chat
+```
+
+The middle tab (**Talk / Fol**) is the chat. When no webhook URL is set it runs in **Test mode**, using a small fake n8n built into `chat.js` (`Chat.mock`). The fake understands liters, eggs, "sold N bottles to X" and "paid N", in English and Albanian.
+
+- `?mock`: forces test mode even if a webhook URL is set.
+- `?debug`: shows the raw n8n answer under each reply. It can also be turned on in the ⚙ sheet.
+- **The microphone only works on `localhost` or `https://`**, not when `index.html` is opened as a file.
+
+## Settings: `G1Ferma_app/js/config.js`
+
+| Key | Who fills it | Notes |
+| --- | --- | --- |
+| `webhookUrl` | Person 2 | Use the **production** URL (`/webhook/…`), not `/webhook-test/…`. Leave it empty to stay in test mode. |
+| `webhookSecret` | Person 2 | Sent as the `X-Ferma-Secret` header. |
+| `timeoutMs` | — | 45 s by default. Voice goes through STT → AI → TTS, so it is slow. |
+| `supabaseUrl`, `supabaseAnonKey` | Person 5 | Public values only. Never the `service_role` key. |
+
+**To test against your own n8n without committing anything:** in the Chat tab, tap ⚙, then fill in the webhook address and secret. They are saved on that device only, in localStorage.
+
+---
+
+## Person 2: the n8n webhook
+
+**Webhook node:** POST, *Respond: Using 'Respond to Webhook' node*. Under Options → Allowed Origins (CORS), add `http://localhost:8080` and the hosted app address, or `*` while testing. The app sends a custom header, so the browser makes a CORS preflight (OPTIONS) first. n8n answers it when CORS is set on the node.
+
+**Check the secret first:** add an IF node on `{{$json.headers["x-ferma-secret"]}}`. If it is wrong, respond with **401**. The app then shows "wrong secret" instead of a vague error.
+
+### Request A: text (`Content-Type: application/json`)
+
+```json
+{
+  "text": "milked 14 liters this morning, sold 6 bottles to Agim, he paid 300",
+  "lang": "en",
+  "today": "2026-12-05",
+  "context": {
+    "cows":     [{ "id": "a1", "name": "Bardha", "tag": "MK123", "type": "cow" }],
+    "people":   [{ "id": "p1", "name": "Agim Krasniqi" }],
+    "products": [{ "id": "cheese", "name": "Cheese", "unit": "kg" }],
+    "currency": "MKD",
+    "bottleSize": 1.5
+  }
+}
+```
+
+In n8n this is `{{$json.body.text}}`, `{{$json.body.context}}`, and so on.
+`lang` is `sq` or `en` (the app language). `cows` includes bulls and calves, with `type` added, and only active animals.
+
+### Request B: voice (`multipart/form-data`)
+
+| Field | Value |
+| --- | --- |
+| `audio` | The recording, `voice.webm` (Chrome/Android, Opus) or `voice.m4a` (iPhone Safari) |
+| `lang`, `today` | Plain text, as above |
+| `context` | **A JSON string**: parse it with `{{ JSON.parse($json.body.context) }}` |
+
+There is no `text` field. In the Webhook node, turn on **Binary Data** (property name `audio`) and pass that binary to the ElevenLabs speech-to-text HTTP Request node. The easiest way to branch: if `$binary.audio` exists, run STT, else use `body.text`.
+
+### Response
+
+```json
+{
+  "transcript": "milked 14 liters this morning, sold 6 bottles to Agim, he paid 300",
+  "reply": "Saved 14 liters of milk and a sale of 6 bottles to Agim, 300 den paid.",
+  "actions": [ { "type": "milking", "date": "2026-12-05", "session": "morning", "liters": 14, "animalId": null } ],
+  "unclear": [],
+  "audio": "<base64 mp3 from ElevenLabs, optional>",
+  "audioMime": "audio/mpeg"
+}
+```
+
+- `audio` is **optional, added by this page**, and is the spoken reply. Send base64 (`audioMime` defaults to `audio/mpeg`), or send `audioUrl` instead. The app plays it once and shows a 🔊 button to replay it. If it is missing, the app just shows the text.
+- **The app is forgiving:** it also accepts `[ {…} ]`, `{ "output": {…} }` (what AI nodes often produce), and `actions`/`unclear` sent as JSON strings. Still, aim for the clean shape.
+- `transcript` matters for voice: it replaces "Voice message" in the farmer's bubble so they can see what was heard.
+- `reply` is shown as the bot's message. Keep it short and in the farmer's `lang`.
+
+### Errors and what the farmer sees
+
+| n8n does | App shows |
+| --- | --- |
+| 401 / 403 | "Not allowed (wrong secret)" |
+| Any other non-2xx | "The helper had a problem. Try again." + a **Try again** button (it resends the same text or audio) |
+| Takes longer than `timeoutMs` | "It took too long" + Try again |
+| Answer is not JSON | "The helper sent an answer the app cannot read" (turn on debug to see it) |
+| Phone offline | "No internet. The rest of the app still works." |
+
+## Person 3: the AI output
+
+- `actions` must follow the action table in the plan. Unknown `type`s are shown in red as "Unknown" and are not a crash, but avoid them.
+- **Use the `context` ids.** Match names loosely: "Agim" should match `"Agim Krasniqi"` (`p1`). Only use `newPerson: "Name"` when nobody matches. The card shows "(new)" next to new buyers so the farmer notices.
+- `price: null` means "use the price from Settings". The card already shows the total that way.
+- `unclear` is a list of **short questions in the farmer's language**, for example `"Which cow — Bardha or Laramane?"`. They are shown in a yellow box under the card. If there are no actions, send `unclear` (and a `reply`) and the farmer just answers in the chat.
+- `date` should be `today` unless the farmer said "yesterday" and so on. Only dates other than today are shown on the card.
+
+## Person 4: `actions.js`, the interface the chat calls
+
+When the farmer taps **Yes, save**, the chat calls:
+
+```js
+const result = await window.FermaActions.apply(actions, { source: 'chat', transcript });
+```
+
+| You provide | Contract |
+| --- | --- |
+| `window.FermaActions.apply(actions, meta)` | `actions` is the array exactly as n8n sent it. It may be sync or `async`. Save with `Store.save()` (the chat does **not** call it). |
+| Return value | `{ ok: true, undo?: function }`. If you return `undo`, the card shows an **Undo** button that calls it (it may be async). After undo the card can be saved again. |
+| Failure | `throw new Error('…')` or return `{ ok: false, error: '…' }`. The farmer sees "Could not save: …" and the card stays, so they can try again or cancel. |
+| `newPerson` | Create the person in `Store.state.people` (`{ id: uid(), name, phone: '', note: '' }`) and use the new id. |
+
+`actions.js` is already loaded in `index.html`, before `chat.js`. Until `FermaActions` exists, Save shows "Saving from the chat is not ready yet (actions.js)". After a save the chat does not re-render other tabs; they render fresh when opened.
+
+## Person 5: Supabase and `sync.js`
+
+- `sync.js` is already loaded (last, before `app.js`). The Supabase client `<script>` is ready but commented out in `index.html`. Tell me (Person 1) when to turn it on, or just uncomment it. It loads from a CDN, so `sync.js` must still work when it fails to load offline (`typeof supabase === 'undefined'`).
+- The chat's conversation is **not farm data**. It lives in `localStorage['ferma-chat-log']` on the device and must not be synced. Records saved from the chat go through `Store.save()` like any form, so your sync picks them up automatically.
+- The Supabase URL and anon key go in `config.js` (`FERMA_CONFIG.supabaseUrl` / `supabaseAnonKey`).
+
+## Shared-file changes made for the chat (Person 1)
+
+- `index.html`: loads `config.js` first, then `actions.js`, `chat.js`, `sync.js`.
+- `app.js`: new `chat` tab. On phones the tab bar is **Calendar · Milk · Talk · Sales · More**, and Animals moved into More.
+- `i18n.js`: all `chat_*` strings plus `nav_chat`. **The Albanian wording needs a check by someone native, ideally the farmer.**
+- `app.css`: a "Chat tab" section at the end.
+- `sw.js`: new files added, `CACHE` → `ferma-1.4.0`.

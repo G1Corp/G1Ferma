@@ -3,12 +3,14 @@
 Ferma is a farm diary app. For the hackathon we add a chat box: the farmer types or says what happened, an n8n workflow understands it with ElevenLabs and AI, and the app saves it as normal Ferma records after the farmer confirms. Supabase stores the farm's data so everyone on the farm shares it with their own account.
 
 The full plan, data contract and team split: [`docs/Farm-Voice-Log-Hackathon-Plan.md`](docs/Farm-Voice-Log-Hackathon-Plan.md)
+How n8n, `actions.js` and `sync.js` plug into the chat (request/response details, the `FermaActions` interface, test mode): [`docs/chat-integration.md`](docs/chat-integration.md)
 
 ## Where everyone works
 
 ```
 G1Ferma/
 ├── G1Ferma_app/            the Ferma app we build on (index.html, css/, js/)
+│   ├── js/config.js        NEW — n8n webhook URL + Supabase URL/anon key (public values only)
 │   ├── js/chat.js          NEW — chat tab and mic (Person 1)
 │   ├── js/actions.js       NEW — actions → Ferma records (Person 4)
 │   └── js/sync.js          NEW — login and sync with Supabase (Person 5)

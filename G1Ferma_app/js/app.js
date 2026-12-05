@@ -2,12 +2,14 @@
 /* App shell: navigation between tabs, the Back button, language, start-up. */
 
 const NAV = [
+  { id: 'chat', icon: 'chat' },
   { id: 'calendar', icon: 'calendar' }, { id: 'animals', icon: 'cow' }, { id: 'milk', icon: 'bottle' }, { id: 'eggs', icon: 'egg' }, { id: 'dairy', icon: 'cheese' },
   { id: 'sales', icon: 'users' },
   { id: 'meat', icon: 'meat' }, { id: 'feed', icon: 'wheat' }, { id: 'finance', icon: 'chart' }, { id: 'settings', icon: 'settings' }
 ];
-const MOBILE_TABS = ['calendar', 'animals', 'milk', 'sales', 'more'];
-const MORE_TABS = ['eggs', 'dairy', 'meat', 'feed', 'finance', 'settings'];
+// Chat sits in the middle of the phone tab bar; Animals moved to More to make room.
+const MOBILE_TABS = ['calendar', 'milk', 'chat', 'sales', 'more'];
+const MORE_TABS = ['animals', 'eggs', 'dairy', 'meat', 'feed', 'finance', 'settings'];
 
 const App = {
   route: { tab: 'calendar', arg: null },
@@ -62,6 +64,7 @@ const App = {
     fab.hidden = !f;
     if (f) { fab.dataset.act = f.act; $('span', fab).textContent = f.label; }
     document.body.classList.toggle('has-fab', !!f);
+    document.body.classList.toggle('chat-on', r.tab === 'chat');
 
     const y = window.scrollY;
     view.render($('#view'), r.arg);

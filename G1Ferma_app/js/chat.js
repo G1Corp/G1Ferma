@@ -2,4 +2,487 @@
 /* Chat tab: text box, mic button (MediaRecorder), message bubbles and the
    confirmation card. Sends the message to the n8n webhook and shows the answer.
    Owner: Person 1. Contract: docs/Farm-Voice-Log-Hackathon-Plan.md ("Data contract").
-   Not loaded yet: add <script src="js/chat.js"> to index.html and the file to sw.js when ready. */
+   How the other parts plug in (n8n, actions.js, sync.js): docs/chat-integration.md
+
+   Flow:  farmer types / records  →  Chat.submit()  →  Chat.request() (n8n, or Chat.mock())
+          →  bot bubble + confirmation card  →  Save  →  FermaActions.apply(actions)  (Person 4)
+   Nothing is saved to the farm data until the farmer taps Save. */
+
+ICONS.mic = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>';
+ICONS.chat = '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H9l-5 4z"/><path d="M8 9h8M8 12h5"/>';
+ICONS.send = '<path d="M4.5 12L20 4l-5.5 16-3-6.5z"/><path d="M11.5 13.5L20 4"/>';
+ICONS.speaker = '<path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>';
+ICONS.undo = '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>';
+ICONS.refresh = '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>';
+
+const CHAT_LOG_KEY = 'ferma-chat-log';      // conversation, this device only (not farm data, not synced)
+const CHAT_CFG_KEY = 'ferma-chat-config';   // per-device override of FERMA_CONFIG (testing)
+const CHAT_MAX_LOG = 60;
+const CHAT_MAX_REC_MS = 60000;
+const CHAT_MIN_REC_MS = 700;
+
+const Chat = {
+  msgs: [],     // { id, who:'me'|'bot'|'err', text, at, voice?, actions?, unclear?, status?, raw?, audio? }
+  busy: false,
+  draft: '',
+  rec: null,    // active recording
+  _loaded: false,
+  _undo: {},    // msgId → undo function from FermaActions (memory only)
+  _retry: {},   // msgId → payload to send again (memory only, may hold an audio Blob)
+
+  /* ---------- Settings ---------- */
+  config() {
+    let o = {};
+    try { o = JSON.parse(localStorage.getItem(CHAT_CFG_KEY) || '{}') || {}; } catch (e) { o = {}; }
+    const c = Object.assign({}, typeof FERMA_CONFIG === 'object' ? FERMA_CONFIG : {});
+    for (const k of Object.keys(o)) if (o[k] !== '' && o[k] != null) c[k] = o[k];
+    const q = new URLSearchParams(location.search);
+    c.mock = !c.webhookUrl || q.has('mock');
+    c.debug = q.has('debug') || !!o.debug;
+    c.timeoutMs = c.timeoutMs > 0 ? c.timeoutMs : 45000;
+    return c;
+  },
+
+  /* ---------- Conversation log (localStorage) ---------- */
+  load() {
+    if (this._loaded) return;
+    this._loaded = true;
+    try { this.msgs = JSON.parse(localStorage.getItem(CHAT_LOG_KEY) || '[]') || []; } catch (e) { this.msgs = []; }
+    // a request that was running when the app closed will never answer
+    this.msgs = this.msgs.filter(m => m.status !== 'waiting');
+  },
+  persist() {
+    const keep = this.msgs.slice(-CHAT_MAX_LOG).map(m => { const c = Object.assign({}, m); delete c.raw; delete c.audio; return c; });
+    try { localStorage.setItem(CHAT_LOG_KEY, JSON.stringify(keep)); } catch (e) { /* full or blocked */ }
+  },
+  add(m) {
+    m.id = m.id || uid();
+    m.at = m.at || Date.now();
+    this.msgs.push(m);
+    if (this.msgs.length > CHAT_MAX_LOG) this.msgs.splice(0, this.msgs.length - CHAT_MAX_LOG);
+    this.persist();
+    return m;
+  },
+  find(id) { return this.msgs.find(m => m.id === id); },
+
+  /* ---------- What the AI needs to know about this farm (contract: request.context) ---------- */
+  context() {
+    const st = Store.state;
+    return {
+      cows: st.animals.filter(a => (a.status || 'active') === 'active').map(a => ({ id: a.id, name: a.name || '', tag: a.tag || '', type: a.type })),
+      people: st.people.map(p => ({ id: p.id, name: p.name || '' })),
+      products: st.products.filter(p => p.active !== false).map(p => ({ id: p.id, name: productName(p), unit: p.unit })),
+      currency: S().cur,
+      bottleSize: bottleSize()
+    };
+  },
+
+  /* ---------- Talking to n8n ---------- */
+  async request(payload) {
+    const cfg = this.config();
+    const base = { lang: S().lang || 'sq', today: D.today(), context: this.context() };
+    if (cfg.mock) return this.mock(payload, base);
+
+    const headers = { Accept: 'application/json' };
+    if (cfg.webhookSecret) headers['X-Ferma-Secret'] = cfg.webhookSecret;
+    let body;
+    if (payload.audio) {
+      // multipart/form-data: the audio file + the same fields as the JSON request (context as a JSON string)
+      body = new FormData();
+      body.append('audio', payload.audio, 'voice.' + audioExt(payload.audio.type));
+      body.append('lang', base.lang);
+      body.append('today', base.today);
+      body.append('context', JSON.stringify(base.context));
+    } else {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(Object.assign({ text: payload.text }, base));
+    }
+
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), cfg.timeoutMs);
+    let res, txt;
+    try {
+      res = await fetch(cfg.webhookUrl, { method: 'POST', headers, body, signal: ctl.signal });
+      txt = await res.text();
+    } catch (e) {
+      throw chatError(e.name === 'AbortError' ? 'chat_errTimeout' : navigator.onLine === false ? 'chat_errOffline' : 'chat_errNetwork', e.message);
+    } finally {
+      clearTimeout(timer);
+    }
+    if (res.status === 401 || res.status === 403) throw chatError('chat_errSecret', res.status + ' ' + txt.slice(0, 200));
+    if (!res.ok) throw chatError('chat_errServer', res.status + ' ' + txt.slice(0, 200));
+    let json;
+    try { json = JSON.parse(txt); } catch (e) { throw chatError('chat_errFormat', txt.slice(0, 200)); }
+    return normalizeAnswer(json);
+  },
+
+  /* ---------- Fake n8n: lets the app side work before the backend exists ----------
+     Understands a few simple sentences in English and Albanian. Not the real AI. */
+  async mock(payload, base) {
+    await new Promise(r => setTimeout(r, payload.audio ? 1200 : 600));
+    const text = payload.audio ? (base.lang === 'en' ? 'milked 14 liters this morning' : 'mola 14 litra sot në mëngjes') : payload.text;
+    const s = text.toLowerCase(), date = base.today, cur = base.context.currency;
+    const num = re => { const m = s.match(re); return m ? parseNum(m[1]) : null; };
+    const actions = [];
+
+    const liters = num(/(\d+(?:[.,]\d+)?)\s*(?:l\b|lit|litra|litër)/);
+    if (liters != null) {
+      actions.push({ type: 'milking', date, session: /evening|mbrëmje|darkë|darke/.test(s) ? 'evening' : /morning|mëngjes|mengjes/.test(s) ? 'morning' : null, liters, animalId: null });
+    }
+    const sold = s.match(/(?:sold|shita|shiti)\s+(\d+(?:[.,]\d+)?)\s*(bottles?|shishe|eggs?|vezë|veze)?/);
+    const eggs = num(/(\d+)\s*(?:eggs?|vezë|veze)/);
+    if (eggs != null && !(sold && /egg|vez/.test(sold[2] || ''))) actions.push({ type: 'eggs', date, count: eggs });
+
+    const who = text.match(/(?:\bto|\bte|\bpër|\bpaid by)\s+([A-ZÇË][\wçëÇË]+)/);
+    const w = who ? who[1].toLowerCase() : '';
+    const person = who ? base.context.people.find(p => p.name.toLowerCase() === w) || base.context.people.find(p => p.name.toLowerCase().split(/\s+/)[0] === w) : null;
+    const paid = num(/(?:paid|pagoi|pagoj|dha)\s+(\d+(?:[.,]\d+)?)/);
+    if (sold) {
+      const a = { type: 'sale', date, item: /egg|vez/.test(sold[2] || '') ? 'eggs' : 'milk', qty: parseNum(sold[1]), price: null, cur, paid: paid || 0 };
+      if (person) a.personId = person.id; else if (who) a.newPerson = who[1];
+      actions.push(a);
+    } else if (paid != null && who) {
+      const a = { type: 'payment', date, amount: paid, cur, dir: 'in' };
+      if (person) a.personId = person.id; else a.newPerson = who[1];
+      actions.push(a);
+    }
+
+    const unclear = actions.length ? [] : [t('chat_mockUnclear')];
+    const reply = actions.length ? t('chat_mockReply', { n: actions.length }) : '';
+    return normalizeAnswer({ transcript: text, reply, actions, unclear, _mock: true });
+  },
+
+  /* ---------- Sending ---------- */
+  async submit(payload) {
+    if (this.busy) return;
+    const cfg = this.config();
+    let mine;
+    if (payload.retryOf !== undefined) {
+      mine = this.find(payload.retryOf);
+      this.msgs = this.msgs.filter(m => m.id !== payload.errId);
+      delete this._retry[payload.errId];
+      payload = payload.payload;
+    } else {
+      mine = this.add(payload.audio
+        ? { who: 'me', voice: true, secs: payload.secs || 0, text: '' }
+        : { who: 'me', text: payload.text });
+    }
+    this.busy = true;
+    const wait = this.add({ who: 'bot', status: 'waiting', text: '' });
+    this.render();
+
+    try {
+      const ans = await this.request(payload);
+      if (mine && mine.voice && ans.transcript) mine.text = ans.transcript;
+      Object.assign(wait, {
+        status: ans.actions.length ? 'pending' : 'info',
+        text: ans.reply || (ans.actions.length ? t('chat_checkThis') : ''),
+        transcript: ans.transcript,
+        actions: ans.actions,
+        unclear: ans.unclear,
+        mock: ans.mock,
+        raw: cfg.debug ? ans.raw : undefined,
+        audio: ans.audio || undefined
+      });
+      if (wait.audio) playAudio(wait.audio);
+    } catch (e) {
+      this.msgs = this.msgs.filter(m => m !== wait);
+      const err = this.add({ who: 'err', text: t(e.key || 'chat_errNetwork'), detail: cfg.debug ? String(e.detail || e.message || '') : '' });
+      this._retry[err.id] = { retryOf: mine ? mine.id : null, errId: err.id, payload };
+      if (window.console) console.warn('[chat]', e.key, e.detail || e);
+    } finally {
+      this.busy = false;
+      this.persist();
+      this.render();
+    }
+  },
+
+  sendText() {
+    const ta = $('#chat-input');
+    const text = (ta ? ta.value : this.draft).trim();
+    if (!text || this.busy) return;
+    this.draft = '';
+    if (ta) ta.value = '';
+    this.submit({ text });
+  },
+
+  /* ---------- Saving (Person 4's actions.js does the real work) ---------- */
+  async save(id) {
+    const m = this.find(id);
+    if (!m || m.status !== 'pending') return;
+    const api = window.FermaActions;
+    if (!api || typeof api.apply !== 'function') { toast(t('chat_noApply')); return; }
+    try {
+      const res = await api.apply(m.actions, { source: 'chat', transcript: m.transcript || '' });
+      if (res && res.ok === false) throw new Error(res.error || 'apply failed');
+      m.status = 'saved';
+      if (res && typeof res.undo === 'function') this._undo[id] = res.undo;
+      this.persist();
+      toast(t('saved'));
+      this.render();
+    } catch (e) {
+      if (window.console) console.error('[chat] FermaActions.apply failed', e);
+      toast(t('chat_saveFailed') + (e && e.message ? ': ' + e.message : ''));
+    }
+  },
+  cancel(id) {
+    const m = this.find(id);
+    if (!m || m.status !== 'pending') return;
+    m.status = 'cancelled';
+    this.persist();
+    this.render();
+  },
+  async undo(id) {
+    const m = this.find(id), fn = this._undo[id];
+    if (!m || !fn) return;
+    try {
+      await fn();
+      delete this._undo[id];
+      m.status = 'pending';
+      this.persist();
+      toast(t('chat_undone'));
+      this.render();
+    } catch (e) { toast(t('chat_saveFailed')); }
+  },
+
+  /* ---------- Voice recording ---------- */
+  async startRec() {
+    if (this.rec || this.busy) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast(t('chat_noMic')); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { toast(t('chat_micDenied')); return; }
+    const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+    const type = types.find(x => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x)) || '';
+    let mr;
+    try { mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined); } catch (e) { stream.getTracks().forEach(tr => tr.stop()); toast(t('chat_noMic')); return; }
+    const rec = this.rec = { mr, stream, chunks: [], started: Date.now(), cancelled: false };
+    mr.ondataavailable = e => { if (e.data && e.data.size) rec.chunks.push(e.data); };
+    mr.onstop = () => {
+      stream.getTracks().forEach(tr => tr.stop());
+      clearInterval(rec.tick); clearTimeout(rec.limit);
+      this.rec = null;
+      const ms = Date.now() - rec.started;
+      const blob = new Blob(rec.chunks, { type: mr.mimeType || type || 'audio/webm' });
+      if (rec.cancelled) { this.render(); return; }
+      if (ms < CHAT_MIN_REC_MS || !blob.size) { toast(t('chat_tooShort')); this.render(); return; }
+      this.submit({ audio: blob, secs: Math.round(ms / 1000) });
+    };
+    mr.start(250);
+    rec.tick = setInterval(() => { const el = $('#chat-rec-time'); if (el) el.textContent = fmtSecs((Date.now() - rec.started) / 1000); }, 250);
+    rec.limit = setTimeout(() => this.stopRec(), CHAT_MAX_REC_MS);
+    if (navigator.vibrate) navigator.vibrate(30);
+    this.render();
+  },
+  stopRec(cancel) {
+    if (!this.rec) return;
+    this.rec.cancelled = !!cancel;
+    if (this.rec.mr.state !== 'inactive') this.rec.mr.stop();
+  },
+
+  /* ---------- Connection settings (this device only) ---------- */
+  openSettings() {
+    let o = {};
+    try { o = JSON.parse(localStorage.getItem(CHAT_CFG_KEY) || '{}') || {}; } catch (e) { o = {}; }
+    openForm({
+      title: t('chat_connection'),
+      values: { webhookUrl: o.webhookUrl || '', webhookSecret: o.webhookSecret || '', debug: !!o.debug },
+      fields: [
+        { key: 'info', type: 'info', render: () => esc(this.config().mock ? t('chat_modeMock') : t('chat_modeLive')) },
+        { key: 'webhookUrl', label: t('chat_webhookUrl'), type: 'text', inputType: 'url', placeholder: FERMA_CONFIG.webhookUrl || 'https://….app.n8n.cloud/webhook/…', hint: t('chat_webhookHint') },
+        { key: 'webhookSecret', label: t('chat_secret'), type: 'text', placeholder: FERMA_CONFIG.webhookSecret ? '••••••' : '' },
+        { key: 'debug', label: t('chat_debug'), type: 'toggle' }
+      ],
+      onSave: v => {
+        const out = { webhookUrl: (v.webhookUrl || '').trim(), webhookSecret: (v.webhookSecret || '').trim(), debug: !!v.debug };
+        try { localStorage.setItem(CHAT_CFG_KEY, JSON.stringify(out)); } catch (e) { /* blocked */ }
+      }
+    });
+  },
+  async clear() {
+    if (!(await confirmDlg(t('chat_clearAsk'), t('chat_clear'), true))) return;
+    this.msgs = []; this._undo = {}; this._retry = {};
+    this.persist();
+    Sheets.close();
+    this.render();
+  },
+
+  /* ---------- Drawing ---------- */
+  render() {
+    if (App.route.tab === 'chat') Views.chat.render($('#view'));
+  }
+};
+
+/* ---------- Helpers ---------- */
+function chatError(key, detail) { const e = new Error(detail || key); e.key = key; e.detail = detail; return e; }
+function audioExt(mime) { return /mp4|m4a|aac/.test(mime || '') ? 'm4a' : /ogg/.test(mime || '') ? 'ogg' : /mpeg|mp3/.test(mime || '') ? 'mp3' : 'webm'; }
+function fmtSecs(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + pad2(s % 60); }
+
+/* Accepts the contract shape, plus what n8n often sends instead: [ {…} ], { output: {…} }, { json: {…} },
+   or actions/unclear as a JSON string. Always returns { transcript, reply, actions[], unclear[], audio, raw }. */
+function normalizeAnswer(json) {
+  const raw = json;
+  let a = Array.isArray(json) ? json[0] : json;
+  if (a && typeof a === 'object' && !a.actions && !a.reply) a = a.output || a.json || a.data || a.body || a;
+  if (typeof a === 'string') { try { a = JSON.parse(a); } catch (e) { a = { reply: a }; } }
+  a = a || {};
+  const list = v => { if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = v ? [v] : []; } } return Array.isArray(v) ? v : []; };
+  const actions = list(a.actions).filter(x => x && typeof x === 'object' && x.type);
+  const unclear = list(a.unclear).map(x => (typeof x === 'string' ? x : x && (x.question || x.text || JSON.stringify(x)))).filter(Boolean);
+  let audio = a.audioUrl || a.audio || null;
+  if (audio && typeof audio === 'string' && !/^(data:|https?:|blob:)/.test(audio)) audio = 'data:' + (a.audioMime || 'audio/mpeg') + ';base64,' + audio;
+  return { transcript: String(a.transcript || ''), reply: String(a.reply || ''), actions, unclear, audio, mock: !!a._mock, raw };
+}
+
+function playAudio(src) {
+  try { const au = new Audio(src); au.play().catch(() => { /* autoplay blocked: the speaker button still works */ }); } catch (e) { /* no audio */ }
+}
+
+/* One line of the confirmation card per action: { icon, color, text, warn } */
+function describeAction(a) {
+  const who = () => a.personId ? personName(a.personId) : a.newPerson ? a.newPerson + ' (' + t('chat_newBuyer') + ')' : '';
+  const day = a.date && a.date !== D.today() ? ' · ' + fmtDate(a.date, 'short') : '';
+  const money = (n, c) => fmtMoney(num0(n), c || S().cur);
+  const clean = s => s.replace(/\s+/g, ' ').trim();
+  switch (a.type) {
+    case 'milking': {
+      const cow = a.animalId ? animalById(a.animalId) : null;
+      return { icon: 'bottle', color: 'var(--c-milk)', text: t('chat_aMilking', { l: fmtNum(num0(a.liters)) }) + (a.session ? ' · ' + t(a.session) : '') + (cow ? ' · ' + cow.name : '') + day };
+    }
+    case 'eggs':
+      return { icon: 'egg', color: 'var(--c-egg)', text: t('chat_aEggs', { n: fmtNum(num0(a.count), 0) }) + day };
+    case 'sale': {
+      const info = itemInfo(a.item || 'milk');
+      const price = a.price != null ? a.price : info.price;
+      const total = num0(a.qty) * num0(price);
+      let s = clean(t('chat_aSale', { q: qtyText(num0(a.qty), info.unit), what: info.kind === 'dairy' ? info.name : '', who: who() || '—' }));
+      if (total) s += ' · ' + money(total, a.price != null ? a.cur : info.cur);
+      if (num0(a.paid)) s += ' · ' + t('chat_aPaid', { m: money(a.paid, a.cur) });
+      return { icon: info.icon, color: info.color, text: s + day, warn: !a.personId && !a.newPerson };
+    }
+    case 'payment':
+      return { icon: 'coin', color: 'var(--good)', text: t(a.dir === 'out' ? 'chat_aPayOut' : 'chat_aPayIn', { who: who() || '—', m: money(a.amount, a.cur) }) + day };
+    case 'dairy': {
+      const p = productById(a.productId);
+      return { icon: 'cheese', color: 'var(--c-dairy)', text: t('chat_aDairy', { q: qtyText(num0(a.qty), p ? p.unit : 'kg'), what: productName(p) }) + (num0(a.milkUsed) ? ' · ' + fmtNum(num0(a.milkUsed)) + ' L' : '') + day };
+    }
+    case 'feed': {
+      const kind = L['feed_' + a.kind] ? t('feed_' + a.kind) : (a.kind || '');
+      const unit = a.unit && LN['unit_' + a.unit] ? tn('unit_' + a.unit, num0(a.qty)) : (a.unit || '');
+      return { icon: 'wheat', color: 'var(--c-feed)', text: clean(t('chat_aFeed', { q: a.qty ? fmtNum(num0(a.qty)) + ' ' + unit : '', what: kind })) + (num0(a.total) ? ' · ' + money(a.total, a.cur) : '') + (a.supplier ? ' · ' + a.supplier : '') + day };
+    }
+    case 'expense':
+    case 'income':
+      return { icon: 'wallet', color: a.type === 'expense' ? 'var(--c-exp)' : 'var(--c-inc)', text: t(a.type === 'expense' ? 'chat_aExpense' : 'chat_aIncome') + ': ' + (a.title || '') + ' · ' + money(a.amount, a.cur) + day };
+    case 'note':
+      return { icon: 'note', color: 'var(--c-note)', text: t('chat_aNote') + ': ' + (a.title || '') + day };
+    default:
+      return { icon: 'info', color: 'var(--danger)', text: t('chat_aUnknown') + ': ' + JSON.stringify(a), warn: true };
+  }
+}
+
+function chatBubble(m) {
+  if (m.who === 'me') {
+    const body = m.voice ? icon('mic') + '<span>' + (m.text ? esc(m.text) : '<i>' + esc(t('chat_voiceMsg')) + ' · ' + fmtSecs(m.secs || 0) + '</i>') + '</span>' : esc(m.text);
+    return '<div class="msg me' + (m.voice ? ' voice' : '') + '">' + body + '</div>';
+  }
+  if (m.who === 'err') {
+    return '<div class="msg err">' + icon('info') + '<div><p>' + esc(m.text) + '</p>' + (m.detail ? '<code>' + esc(m.detail) + '</code>' : '') +
+      (Chat._retry[m.id] ? '<button class="btn small" data-act="chat.retry" data-id="' + m.id + '">' + icon('refresh') + '<span>' + esc(t('chat_retry')) + '</span></button>' : '') + '</div></div>';
+  }
+  if (m.status === 'waiting') return '<div class="msg bot waiting" role="status" aria-label="' + esc(t('chat_thinking')) + '"><i></i><i></i><i></i></div>';
+
+  let html = '';
+  if (m.text || m.audio) {
+    html += '<div class="msg bot">' + (m.text ? '<p>' + esc(m.text) + '</p>' : '') +
+      (m.audio ? '<button class="iconbtn speak" data-act="chat.play" data-id="' + m.id + '" aria-label="' + esc(t('chat_listen')) + '">' + icon('speaker') + '</button>' : '') + '</div>';
+  }
+
+  const acts = m.actions || [], unclear = m.unclear || [];
+  if (acts.length || unclear.length) {
+    html += '<div class="confirm-card ' + (m.status || '') + '">';
+    if (acts.length) {
+      html += '<h3>' + esc(m.status === 'saved' ? t('chat_savedTitle') : m.status === 'cancelled' ? t('chat_cancelledTitle') : t('chat_willSave')) + '</h3><ul>' +
+        acts.map(a => { const d = describeAction(a); return '<li' + (d.warn ? ' class="warn"' : '') + '><span class="act-ic" style="--c:' + d.color + '">' + icon(d.icon) + '</span><span>' + esc(d.text) + '</span></li>'; }).join('') + '</ul>';
+    }
+    if (unclear.length) html += '<div class="unclear">' + icon('info') + '<div><b>' + esc(t('chat_unclearTitle')) + '</b>' + unclear.map(u => '<p>' + esc(u) + '</p>').join('') + '</div></div>';
+    if (m.status === 'pending') {
+      html += '<div class="confirm-btns"><button class="btn" data-act="chat.cancel" data-id="' + m.id + '">' + icon('x') + '<span>' + esc(t('cancel')) + '</span></button>' +
+        '<button class="btn primary grow" data-act="chat.save" data-id="' + m.id + '">' + icon('check') + '<span>' + esc(t('chat_saveAll')) + '</span></button></div>';
+    } else if (m.status === 'saved' && Chat._undo[m.id]) {
+      html += '<div class="confirm-btns"><button class="btn small" data-act="chat.undo" data-id="' + m.id + '">' + icon('undo') + '<span>' + esc(t('chat_undo')) + '</span></button></div>';
+    }
+    html += '</div>';
+  }
+  if (m.raw) html += '<details class="raw"><summary>' + esc(t('chat_raw')) + '</summary><pre>' + esc(JSON.stringify(m.raw, null, 2)) + '</pre></details>';
+  return html;
+}
+
+Views.chat = {
+  title: () => t('nav_chat'),
+  render(el) {
+    Chat.load();
+    const cfg = Chat.config(), rec = Chat.rec;
+    const examples = [t('chat_ex1'), t('chat_ex2'), t('chat_ex3')];
+
+    let html = '<div class="chat">';
+    html += '<div class="chat-status"><span class="badge ' + (cfg.mock ? 'warn' : 'soft') + '">' + esc(cfg.mock ? t('chat_badgeMock') : t('chat_badgeLive')) + '</span>' +
+      '<button class="iconbtn" data-act="chat.settings" aria-label="' + esc(t('chat_connection')) + '">' + icon('settings') + '</button></div>';
+
+    html += '<div class="chat-log" aria-live="polite">';
+    if (!Chat.msgs.length) {
+      html += '<div class="chat-hello"><span class="chat-hello-ic">' + icon('mic') + '</span><h2>' + esc(t('chat_helloTitle')) + '</h2><p>' + esc(t('chat_helloText')) + '</p>' +
+        '<div class="chat-examples">' + examples.map(x => '<button class="chip" data-act="chat.example" data-text="' + esc(x) + '">“' + esc(x) + '”</button>').join('') + '</div></div>';
+    } else {
+      html += Chat.msgs.map(chatBubble).join('');
+    }
+    html += '</div>';
+
+    // composer: text box + big mic; while recording: cancel · timer · send
+    if (rec) {
+      html += '<div class="chat-bar recording"><button class="iconbtn" data-act="chat.recCancel" aria-label="' + esc(t('cancel')) + '">' + icon('trash') + '</button>' +
+        '<div class="rec-info"><i class="rec-dot"></i><span>' + esc(t('chat_listening')) + '</span><b id="chat-rec-time">' + fmtSecs((Date.now() - rec.started) / 1000) + '</b></div>' +
+        '<button class="mic-btn on" data-act="chat.recStop" aria-label="' + esc(t('chat_stopSend')) + '">' + icon('send') + '</button></div>';
+    } else {
+      const has = !!Chat.draft.trim(), dis = Chat.busy ? ' disabled' : '';
+      html += '<form class="chat-bar" id="chat-form"><textarea id="chat-input" class="inp" rows="1" placeholder="' + esc(t('chat_placeholder')) + '"' + dis + '>' + esc(Chat.draft) + '</textarea>' +
+        '<button type="submit" class="mic-btn send-btn" aria-label="' + esc(t('chat_send')) + '"' + (has ? '' : ' hidden') + dis + '>' + icon('send') + '</button>' +
+        '<button type="button" class="mic-btn" data-act="chat.rec" aria-label="' + esc(t('chat_speak')) + '"' + (has ? ' hidden' : '') + dis + '>' + icon('mic') + '</button></form>';
+    }
+    html += '</div>';
+    el.innerHTML = html;
+
+    const form = $('#chat-form', el), ta = $('#chat-input', el);
+    if (form) {
+      const sync = () => {
+        Chat.draft = ta.value;
+        const has = !!ta.value.trim();
+        $('.send-btn', form).hidden = !has;
+        $('[data-act="chat.rec"]', form).hidden = has;
+        ta.style.height = 'auto';
+        ta.style.height = Math.min(ta.scrollHeight, 140) + 'px';
+      };
+      ta.addEventListener('input', sync);
+      ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); Chat.sendText(); } });
+      form.addEventListener('submit', e => { e.preventDefault(); Chat.sendText(); });
+      if (Chat.draft) sync();
+    }
+    requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  }
+};
+
+Actions['chat.example'] = d => Chat.submit({ text: d.text });
+Actions['chat.save'] = d => Chat.save(d.id);
+Actions['chat.cancel'] = d => Chat.cancel(d.id);
+Actions['chat.undo'] = d => Chat.undo(d.id);
+Actions['chat.retry'] = d => { const p = Chat._retry[d.id]; if (p) Chat.submit(p); };
+Actions['chat.play'] = d => { const m = Chat.find(d.id); if (m && m.audio) playAudio(m.audio); };
+Actions['chat.rec'] = () => Chat.startRec();
+Actions['chat.recStop'] = () => Chat.stopRec(false);
+Actions['chat.recCancel'] = () => Chat.stopRec(true);
+Actions['chat.settings'] = () => {
+  Chat.openSettings();
+  // extra button in the sheet: clear the conversation
+  const fa = $('.sheet-wrap:last-of-type .form-actions');
+  if (fa) fa.insertAdjacentHTML('afterbegin', '<button type="button" class="btn danger-ghost" data-act="chat.clear">' + icon('trash') + '<span>' + esc(t('chat_clear')) + '</span></button>');
+};
+Actions['chat.clear'] = () => Chat.clear();
