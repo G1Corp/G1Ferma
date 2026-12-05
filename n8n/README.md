@@ -4,3 +4,18 @@ Workflow exports (`.json`) of the chat workflow: Webhook → speech-to-text (Ele
 
 - Export the workflow here every few hours as a backup (n8n: ⋯ → Download).
 - **Never commit API keys.** Keys live in n8n credentials; exports don't include them, so check before you commit.
+
+## `ferma-chat.workflow.json`
+
+Import: n8n → Workflows → ⋯ → Import from File.
+
+| Node | Needs |
+|---|---|
+| Webhook | Header Auth credential **Ferma app secret** (name `x-ferma-key`) |
+| ElevenLabs speech-to-text / text-to-speech | Header Auth credential **ElevenLabs** (name `xi-api-key`) |
+| ElevenLabs text-to-speech | Replace `PUT_VOICE_ID_HERE` in the URL with the voice ID |
+| AI step | Placeholder that echoes the text. Person 3 replaces it with the AI node (`prompts/`). |
+
+The response follows the data contract plus one extra field: `audio`, the spoken reply as a `data:audio/mpeg;base64,…` URL (or `null`). The app can play it with `new Audio(answer.audio).play()`.
+
+Voice messages: send `multipart/form-data` with the audio file plus `lang`, `today` and `context` (as a JSON string).
