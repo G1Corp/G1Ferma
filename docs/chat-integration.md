@@ -142,6 +142,8 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 
 `actions.js` is already loaded in `index.html`, before `chat.js`. Until `FermaActions` exists, Save shows "Saving from the chat is not ready yet (actions.js)". After a save the chat does not re-render other tabs; they render fresh when opened.
 
+**Action types:** the card shows and lets the farmer edit all 20 types in `prompts/farm-log.schema.json`: milking, eggs, sale, payment, dairy, feed, expense, income, note, slaughter, meatSale, meatKept, sickness, breeding, vet, reservation, stockCount, animal, flockCount, person, product. `apply()` has to handle each of them. Every case in `test-data/farm-log-cases.json` shows correctly on the card.
+
 **Before the save (what the farmer can change):** each line of the card can be tapped to edit it in a small form (amount, buyer, price, date…) or removed. The chat changes only its own copy of the actions, so `apply()` always receives the final list. A buyer typed in there arrives as `newPerson`, and the chat never creates people itself. The chat also stops a second tap on Save while `apply()` is still running.
 
 ## Person 5: Supabase and `sync.js`
@@ -160,4 +162,4 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 - `ui.js`: forms fold date (when it is today), currency and the optional note under **More details**. A field can opt in or out with `advanced: true | false`.
 - `i18n.js`: all `chat_*` strings plus `nav_chat`. **The Albanian wording needs a check by someone native, ideally the farmer.**
 - `app.css`: a "Chat tab" section at the end.
-- `sw.js`: new files added, `CACHE` → `ferma-1.6.2`.
+- `sw.js`: new files added, `CACHE` → `ferma-1.6.6`.
