@@ -1306,6 +1306,11 @@
               "qty": {
                 "type": "number",
                 "exclusiveMinimum": 0
+              },
+              "repeatMonths": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 120
               }
             },
             "required": [
@@ -1365,6 +1370,11 @@
               "qty": {
                 "type": "number",
                 "exclusiveMinimum": 0
+              },
+              "repeatMonths": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 120
               }
             },
             "required": [

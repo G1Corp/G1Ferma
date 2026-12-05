@@ -13,6 +13,8 @@
 Object.assign(L, {
   fa_unknownType: ['This kind of entry is not known: {t}', 'Ky lloj shënimi nuk njihet: {t}'],
   fa_unknownAnimal: ['The animal is not in the list. Tap the line and choose it.', 'Kafsha nuk është në listë. Prek rreshtin dhe zgjidhe.'],
+  fa_badReservationRepeat: ['Choose a valid start date and 1 to 120 months for the weekly reservation.',
+    'Zgjidh një datë fillimi të vlefshme dhe 1 deri në 120 muaj për rezervimin javor.'],
   fa_milkingCowOnly: ['Choose a cow for this milking.', 'Zgjidh një lopë për këtë mjelje.'],
   fa_unknownPerson: ['The person is not in the list. Tap the line and choose who.', 'Personi nuk është në listë. Prek rreshtin dhe zgjidh kush.'],
   fa_needPerson: ['Who was it? Tap the line and choose.', 'Kush ishte? Prek rreshtin dhe zgjidh.'],
@@ -180,10 +182,13 @@ const FermaActions = (() => {
     reservation(a, tx) {
       const item = text(a.item) || 'milk';
       if (!isItem(item)) fail('fa_unknownProduct');
-      tx.add('reservations', {
-        id: uid(), personId: personOf(a, tx, true), date: day(a.date), item,
-        qty: num(a.qty, 'qty', { positive: true, whole: itemInfo(item).whole }), status: 'open', saleId: null, note: text(a.note)
-      });
+      const dates = a.repeatMonths == null ? [day(a.date)] : weeklyReservationDates(a.date, a.repeatMonths);
+      if (!dates.length) fail('fa_badReservationRepeat');
+      const qty = num(a.qty, 'qty', { positive: true, whole: itemInfo(item).whole });
+      const personId = personOf(a, tx, true);
+      for (const date of dates) {
+        tx.add('reservations', { id: uid(), personId, date, item, qty, status: 'open', saleId: null, note: text(a.note) });
+      }
     },
 
     // "we have 10 bottles now": the difference to what the app counted goes in as a stock correction

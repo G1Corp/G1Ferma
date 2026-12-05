@@ -79,8 +79,16 @@ Additional farm entries:
 - Sickness, breeding and vet: use existing animal IDs. The context's cows
   list can include bulls and calves. Record only the reported symptoms,
   breeding information, veterinary work and costs.
-- Reservation: require the intended day, buyer, item and quantity.
-  Apply the same units and name matching as for a sale.
+- Reservation: future sales or deliveries that have not happened yet are
+  reservations. Require the first delivery day, buyer, item and quantity.
+  Apply the same units and name matching as for a sale. For weekly orders
+  with a stated duration in whole months (1 to 120), return one reservation
+  with `date` as the first delivery and `repeatMonths` as the duration.
+  Resolve "tomorrow" from the request's local `today`. Ferma schedules the
+  first delivery and every seven days thereafter, before the date reached
+  by adding the stated calendar months. The quantity is per delivery.
+  Ask if the first date, cadence or duration is unclear. Keep the reply
+  short and state the per-delivery quantity and duration.
 - Stock count: prepare a correction only for an explicit request to set the
   current count. Use the absolute quantity in the item's configured unit.
 - Animal, person and product: create them when registration is clear.

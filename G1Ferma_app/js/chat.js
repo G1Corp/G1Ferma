@@ -507,7 +507,11 @@ function describeAction(a) {
     }
     case 'reservation': {
       const info = itemInfo(a.item || 'milk');
-      return { icon: info.icon, color: 'var(--c-res)', text: clean(t('chat_aReserve', { who: who() || '—', q: qtyText(num0(a.qty), info.unit), what: info.kind === 'dairy' ? info.name : '' })) + ' · ' + fmtDate(a.date, 'short'), warn: badPerson || (!a.personId && !a.newPerson) || !chatItemOk(a.item || 'milk') };
+      const dates = a.repeatMonths == null ? null : weeklyReservationDates(a.date, a.repeatMonths);
+      const series = dates?.length ? ' · ' + t('chat_weeklyReservation', {
+        n: dates.length, end: fmtDate(dates[dates.length - 1], 'short')
+      }) : '';
+      return { icon: info.icon, color: 'var(--c-res)', text: clean(t('chat_aReserve', { who: who() || '—', q: qtyText(num0(a.qty), info.unit), what: info.kind === 'dairy' ? info.name : '' })) + ' · ' + fmtDate(a.date, 'short') + series, warn: badPerson || (!a.personId && !a.newPerson) || !chatItemOk(a.item || 'milk') || (dates !== null && !dates.length) };
     }
     case 'stockCount': {
       const info = itemInfo(a.item || 'milk');
@@ -771,7 +775,11 @@ function editChatAction(msgId, i) {
     case 'reservation':
     case 'stockCount':
       fields = [itemSelect(), { key: 'qty', label: t('chat_fQty'), type: 'number', required: true, unit: x => unitWord(itemInfo(x.item || 'milk').unit, 2) }];
-      if (a.type === 'reservation') fields.push(...whoFields, { key: 'date', label: t('chat_fForDay'), type: 'date', required: true });
+      if (a.type === 'reservation') fields.push(
+        ...whoFields,
+        { key: 'date', label: t('chat_fForDay'), type: 'date', required: true },
+        { key: 'repeatMonths', label: t('chat_repeatMonths'), type: 'number', positive: true }
+      );
       break;
     case 'animal':
       keepAnimal('motherId'); keepAnimal('fatherId');

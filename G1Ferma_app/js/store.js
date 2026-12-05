@@ -132,6 +132,17 @@ function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
+/* Weekly bookings preserve the start weekday and exclude the end date. */
+function weeklyReservationDates(start, months) {
+  if (!Number.isInteger(months) || months < 1 || months > 120 ||
+      !D.valid(start) || D.fmt(D.parse(start)) !== start) return [];
+  const end = D.addMonths(start, months);
+  if (!D.valid(end)) return [];
+  const dates = [];
+  for (let date = start; date < end; date = D.add(date, 7)) dates.push(date);
+  return dates;
+}
+
 /* ---------- Dates (always local 'YYYY-MM-DD' strings) ---------- */
 const pad2 = n => (n < 10 ? '0' : '') + n;
 const D = {

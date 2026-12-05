@@ -578,6 +578,8 @@ const L = {
   chat_fPricePerKg: ['Price per kg', 'Çmimi për kg'],
   chat_fAnimal: ['Which animal?', 'Cila kafshë?'],
   chat_fWhatWrong: ['What is wrong?', 'Çfarë ka?'],
+  chat_weeklyReservation: ['weekly, {n} dates through {end}', 'çdo javë, {n} data deri më {end}'],
+  chat_repeatMonths: ['Repeat weekly for how many months?', 'Sa muaj të përsëritet çdo javë?'],
   chat_fForDay: ['For which day?', 'Për cilën ditë?'],
   chat_fTag: ['Ear tag', 'Numri i veshit'],
   chat_fHens: ['Hens', 'Pula'],

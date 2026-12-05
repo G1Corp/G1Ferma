@@ -1061,6 +1061,35 @@
         ]
       },
       "exampleReply": "Which cow was milked?"
+    },
+    {
+      "lang": "en",
+      "text": "Starting tomorrow, sell Agim 5 bottles of milk every week for 3 months.",
+      "expected": {
+        "actions": [
+          {
+            "type": "reservation",
+            "date": "2026-12-06",
+            "item": "milk",
+            "qty": 5,
+            "personId": "p1",
+            "repeatMonths": 3
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Weekly reservation for Agim: 5 bottles for 3 months, starting tomorrow."
+    },
+    {
+      "lang": "en",
+      "text": "Starting tomorrow, reserve 5 bottles for Agim every week.",
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask how many months the weekly reservation should run."
+        ]
+      },
+      "exampleReply": "How many months should the weekly reservation run?"
     }
   ]
 }
