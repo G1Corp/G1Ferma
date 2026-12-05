@@ -8,7 +8,7 @@
         "authentication": "headerAuth",
         "responseMode": "responseNode",
         "options": {
-          "allowedOrigins": "*"
+          "allowedOrigins": "https://g1ferma.shop,http://localhost:8080,http://127.0.0.1:8080"
         }
       },
       "id": "0b6c1a10-0001-4c00-9000-000000000001",
@@ -23,14 +23,102 @@
     },
     {
       "parameters": {
-        "jsCode": "// Turns the app's request (JSON, or multipart with an audio file) into one clean item.\nconst item = $input.first();\nconst body = item.json.body || {};\n\nlet context = body.context;\nif (typeof context === 'string') {\n  try { context = JSON.parse(context); } catch (e) { context = {}; }\n}\n\n// The audio file may arrive under any form field name: rename it to 'audio'.\nfunction readList(value) {\n  if (typeof value === 'string') {\n    try { value = JSON.parse(value); } catch { return []; }\n  }\n  return Array.isArray(value) ? value : [];\n}\nconst binary = {};\nconst keys = Object.keys(item.binary || {});\nif (keys.length) binary.audio = item.binary[keys[0]];\n\nreturn [{\n  json: {\n    text: (body.text || '').toString().trim(),\n    lang: body.lang || 'en',\n    today: body.today || new Date().toISOString().slice(0, 10),\n    context: context || {},\n    history: readList(body.history),\n    pending: readList(body.pending),\n    hasAudio: keys.length > 0\n  },\n  binary\n}];"
+        "url": "https://zgetqztquavcpdiorxoe.supabase.co/rest/v1/farm_members?select=farm_id&limit=1",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "sb_publishable_Rw7cWfoKO9FY53gb9s2M_A_zlAyu32f"
+            },
+            {
+              "name": "Authorization",
+              "value": "={{ $json.headers.authorization || 'Bearer none' }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 8000
+        }
+      },
+      "id": "0b6c1a10-0010-4c00-9000-000000000010",
+      "name": "Check login (Supabase)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.statusCode === 200 && Array.isArray($json.body) && $json.body.length > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0b6c1a10-0011-4c00-9000-000000000011",
+      "name": "Farm member?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: \"login\" }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "0b6c1a10-0012-4c00-9000-000000000012",
+      "name": "Respond: log in first",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns the app's request (JSON, or multipart with an audio file) into one clean item.\n// Read from the Webhook node: the login check in between replaces the item.\nconst item = $('Webhook').first();\nconst body = item.json.body || {};\n\nlet context = body.context;\nif (typeof context === 'string') {\n  try { context = JSON.parse(context); } catch (e) { context = {}; }\n}\n\n// The audio file may arrive under any form field name: rename it to 'audio'.\nfunction readList(value) {\n  if (typeof value === 'string') {\n    try { value = JSON.parse(value); } catch { return []; }\n  }\n  return Array.isArray(value) ? value : [];\n}\nconst binary = {};\nconst keys = Object.keys(item.binary || {});\nif (keys.length) binary.audio = item.binary[keys[0]];\n\nreturn [{\n  json: {\n    text: (body.text || '').toString().trim(),\n    lang: body.lang || 'en',\n    today: body.today || new Date().toISOString().slice(0, 10),\n    context: context || {},\n    history: readList(body.history),\n    pending: readList(body.pending),\n    hasAudio: keys.length > 0\n  },\n  binary\n}];"
       },
       "id": "0b6c1a10-0002-4c00-9000-000000000002",
       "name": "Normalize request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
+        660,
         300
       ]
     },
@@ -63,7 +151,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        440,
+        880,
         300
       ]
     },
@@ -95,7 +183,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        660,
+        1100,
         200
       ]
     },
@@ -108,7 +196,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        880,
+        1320,
         200
       ]
     },
@@ -122,7 +210,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
+        1540,
         300
       ]
     },
@@ -132,7 +220,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1320,
+        1760,
         300
       ],
       "parameters": {
@@ -157,7 +245,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1540,
+        1980,
         300
       ],
       "parameters": {
@@ -187,7 +275,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1760,
+        2200,
         300
       ],
       "onError": "continueRegularOutput"
@@ -201,7 +289,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
+        2420,
         300
       ]
     },
@@ -215,7 +303,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        2200,
+        2640,
         300
       ]
     }
@@ -225,7 +313,7 @@
       "main": [
         [
           {
-            "node": "Normalize request",
+            "node": "Check login (Supabase)",
             "type": "main",
             "index": 0
           }
@@ -332,6 +420,35 @@
         [
           {
             "node": "ElevenLabs text-to-speech",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check login (Supabase)": {
+      "main": [
+        [
+          {
+            "node": "Farm member?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Farm member?": {
+      "main": [
+        [
+          {
+            "node": "Normalize request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond: log in first",
             "type": "main",
             "index": 0
           }
