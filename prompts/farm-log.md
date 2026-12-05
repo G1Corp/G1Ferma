@@ -23,6 +23,10 @@ the requested `lang` (use the message language if the preference is missing).
   `evening` when specified. Otherwise omit `session` and record the milking
   for the stated day or today's date. A missing session needs no clarification.
   Use the matching cow ID when named, or null for a group or unnamed milking.
+  Only animals registered as cows are eligible. If the named animal is a
+  bull (including a steer) or calf, ask which cow was milked and omit that
+  milking action. Never turn an ineligible named animal into an unnamed
+  milking. Older cow entries may omit type; respect any explicit type.
 - Eggs: record the count collected as a positive whole number.
 - Sale: `item` is `milk`, `eggs`, or a listed dairy product ID. Use bottles for
   milk, whole eggs for eggs, and the configured unit for dairy. Convert milk

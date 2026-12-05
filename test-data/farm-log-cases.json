@@ -1021,6 +1021,46 @@
           "Ask which Agim bought the milk."
         ]
       }
+    },
+    {
+      "lang": "en",
+      "text": "Milked 6 liters from Balo.",
+      "contextOverrides": {
+        "cows": [
+          {
+            "id": "a2",
+            "name": "Balo",
+            "type": "bull"
+          }
+        ]
+      },
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask which cow was milked."
+        ]
+      },
+      "exampleReply": "Which cow was milked?"
+    },
+    {
+      "lang": "en",
+      "text": "Milked 6 liters from Lule.",
+      "contextOverrides": {
+        "cows": [
+          {
+            "id": "a2",
+            "name": "Lule",
+            "type": "calf"
+          }
+        ]
+      },
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask which cow was milked."
+        ]
+      },
+      "exampleReply": "Which cow was milked?"
     }
   ]
 }

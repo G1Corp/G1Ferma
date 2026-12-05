@@ -13,6 +13,7 @@
 Object.assign(L, {
   fa_unknownType: ['This kind of entry is not known: {t}', 'Ky lloj shënimi nuk njihet: {t}'],
   fa_unknownAnimal: ['The animal is not in the list. Tap the line and choose it.', 'Kafsha nuk është në listë. Prek rreshtin dhe zgjidhe.'],
+  fa_milkingCowOnly: ['Choose a cow for this milking.', 'Zgjidh një lopë për këtë mjelje.'],
   fa_unknownPerson: ['The person is not in the list. Tap the line and choose who.', 'Personi nuk është në listë. Prek rreshtin dhe zgjidh kush.'],
   fa_needPerson: ['Who was it? Tap the line and choose.', 'Kush ishte? Prek rreshtin dhe zgjidh.'],
   fa_unknownProduct: ['This product is not in the list. Add it in Produce → Dairy first.', 'Ky produkt nuk është në listë. Shtoje fillimisht te Prodhimi → Bulmeti.'],
@@ -88,6 +89,7 @@ const FermaActions = (() => {
   const H = {
     milking(a, tx) {
       const an = a.animalId ? animal(a.animalId) : null;
+      if (an && an.type !== 'cow') fail('fa_milkingCowOnly');
       const session = a.session === 'morning' || a.session === 'evening' ? a.session : (new Date().getHours() < 14 ? 'morning' : 'evening');
       event(tx, { type: 'milking', date: day(a.date), session, unit: 'L', liters: num(a.liters, 'liters', { positive: true }), animalId: an ? an.id : '' });
     },
