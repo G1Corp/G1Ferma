@@ -1,0 +1,17 @@
+{
+  "name": "Ferma",
+  "short_name": "Ferma",
+  "description": "Ditari i fermës: kalendari, kafshët, qumështi, shitjet, mishi, ushqimi dhe financat.",
+  "lang": "sq",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f2ea",
+  "theme_color": "#2e6f40",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
