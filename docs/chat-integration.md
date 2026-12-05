@@ -184,4 +184,4 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 - `app.css`: a "Chat tab" section at the end.
 - **Milk tab:** "Bottles we have" is the third number of the milk card. Tap it to count and correct it. It's the same number as in Sales.
 - **Today:** the money sold today includes meat sales.
-- `sw.js`: new files added, `CACHE` → `ferma-1.7.1`.
+- `sw.js`: new files added, `CACHE` → `ferma-1.7.2`.
