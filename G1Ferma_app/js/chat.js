@@ -78,9 +78,20 @@ const Chat = {
   },
 
   /* ---------- Talking to n8n ---------- */
-  async request(payload) {
+  /* The conversation so far, so the AI understands answers like "Bardha" to its own question
+     "Which cow?", and the card still waiting for Save, so "no, 12 liters" can correct it. */
+  conversation(skip) {
+    const msgs = this.msgs.filter(m => !skip.includes(m));
+    const history = msgs.filter(m => (m.who === 'me' && m.text) || (m.who === 'bot' && m.status !== 'waiting' && (m.text || (m.unclear || []).length)))
+      .slice(-6).map(m => ({ role: m.who === 'me' ? 'user' : 'assistant', text: m.who === 'me' ? m.text : [m.text].concat(m.unclear || []).filter(Boolean).join(' ') }));
+    const last = msgs.filter(m => m.who === 'bot' && m.status === 'pending').pop();
+    return { history, pending: last ? last.actions : [], pendingMsg: last || null };
+  },
+
+  async request(payload, convo) {
     const cfg = this.config();
-    const base = { lang: S().lang || 'sq', today: D.today(), context: this.context() };
+    convo = convo || { history: [], pending: [] };
+    const base = { lang: S().lang || 'sq', today: D.today(), context: this.context(), history: convo.history, pending: convo.pending };
     if (cfg.mock) return this.mock(payload, base);
 
     const headers = { Accept: 'application/json' };
@@ -93,6 +104,8 @@ const Chat = {
       body.append('lang', base.lang);
       body.append('today', base.today);
       body.append('context', JSON.stringify(base.context));
+      body.append('history', JSON.stringify(base.history));
+      body.append('pending', JSON.stringify(base.pending));
     } else {
       headers['Content-Type'] = 'application/json';
       body = JSON.stringify(Object.assign({ text: payload.text }, base));
@@ -147,9 +160,10 @@ const Chat = {
       actions.push(a);
     }
 
+    const correcting = /^\s*(no|jo|nuk)\b/.test(s) && (base.pending || []).length > 0 && actions.length > 0;
     const unclear = actions.length ? [] : [t('chat_mockUnclear')];
     const reply = actions.length ? t('chat_mockReply', { n: actions.length }) : '';
-    return normalizeAnswer({ transcript: text, reply, actions, unclear, _mock: true });
+    return normalizeAnswer({ transcript: text, reply, actions, unclear, replacesPrevious: correcting, _mock: true });
   },
 
   /* ---------- Sending ---------- */
@@ -169,10 +183,13 @@ const Chat = {
     }
     this.busy = true;
     const wait = this.add({ who: 'bot', status: 'waiting', text: '' });
+    const convo = this.conversation([mine, wait]);
     this.render();
 
     try {
-      const ans = await this.request(payload);
+      const ans = await this.request(payload, convo);
+      // the AI said this answer corrects the card that was waiting: retire the old one
+      if (ans.replacesPrevious && convo.pendingMsg && convo.pendingMsg.status === 'pending') convo.pendingMsg.status = 'replaced';
       if (mine && mine.voice && ans.transcript) mine.text = ans.transcript;
       Object.assign(wait, {
         status: ans.actions.length ? 'pending' : 'info',
@@ -209,9 +226,10 @@ const Chat = {
   /* ---------- Saving (Person 4's actions.js does the real work) ---------- */
   async save(id) {
     const m = this.find(id);
-    if (!m || m.status !== 'pending') return;
+    if (!m || m.status !== 'pending' || this._saving) return;   // a second tap while saving does nothing
     const api = window.FermaActions;
     if (!api || typeof api.apply !== 'function') { toast(t('chat_noApply')); return; }
+    this._saving = true;
     try {
       const res = await api.apply(m.actions, { source: 'chat', transcript: m.transcript || '' });
       if (res && res.ok === false) throw new Error(res.error || 'apply failed');
@@ -223,6 +241,8 @@ const Chat = {
     } catch (e) {
       if (window.console) console.error('[chat] FermaActions.apply failed', e);
       toast(t('chat_saveFailed') + (e && e.message ? ': ' + e.message : ''));
+    } finally {
+      this._saving = false;
     }
   },
   cancel(id) {
@@ -331,7 +351,7 @@ function normalizeAnswer(json) {
   const unclear = list(a.unclear).map(x => (typeof x === 'string' ? x : x && (x.question || x.text || JSON.stringify(x)))).filter(Boolean);
   let audio = a.audioUrl || a.audio || null;
   if (audio && typeof audio === 'string' && !/^(data:|https?:|blob:)/.test(audio)) audio = 'data:' + (a.audioMime || 'audio/mpeg') + ';base64,' + audio;
-  return { transcript: String(a.transcript || ''), reply: String(a.reply || ''), actions, unclear, audio, mock: !!a._mock, raw };
+  return { transcript: String(a.transcript || ''), reply: String(a.reply || ''), actions, unclear, audio, replacesPrevious: !!(a.replacesPrevious || a.replaces), mock: !!a._mock, raw };
 }
 
 function playAudio(src) {
@@ -340,14 +360,15 @@ function playAudio(src) {
 
 /* One line of the confirmation card per action: { icon, color, text, warn } */
 function describeAction(a) {
-  const who = () => a.personId ? personName(a.personId) : a.newPerson ? a.newPerson + ' (' + t('chat_newBuyer') + ')' : '';
+  const badPerson = !!a.personId && !personById(a.personId);   // the AI gave an id this farm does not have
+  const who = () => badPerson ? '?' : a.personId ? personName(a.personId) : a.newPerson ? a.newPerson + ' (' + t('chat_newBuyer') + ')' : '';
   const day = a.date && a.date !== D.today() ? ' · ' + fmtDate(a.date, 'short') : '';
   const money = (n, c) => fmtMoney(num0(n), c || S().cur);
   const clean = s => s.replace(/\s+/g, ' ').trim();
   switch (a.type) {
     case 'milking': {
       const cow = a.animalId ? animalById(a.animalId) : null;
-      return { icon: 'bottle', color: 'var(--c-milk)', text: t('chat_aMilking', { l: fmtNum(num0(a.liters)) }) + (a.session ? ' · ' + t(a.session) : '') + (cow ? ' · ' + cow.name : '') + day };
+      return { icon: 'bottle', color: 'var(--c-milk)', text: t('chat_aMilking', { l: fmtNum(num0(a.liters)) }) + (a.session ? ' · ' + t(a.session) : '') + (cow ? ' · ' + cow.name : a.animalId ? ' · ?' : '') + day, warn: !!a.animalId && !cow };
     }
     case 'eggs':
       return { icon: 'egg', color: 'var(--c-egg)', text: t('chat_aEggs', { n: fmtNum(num0(a.count), 0) }) + day };
@@ -358,10 +379,10 @@ function describeAction(a) {
       let s = clean(t('chat_aSale', { q: qtyText(num0(a.qty), info.unit), what: info.kind === 'dairy' ? info.name : '', who: who() || '—' }));
       if (total) s += ' · ' + money(total, a.price != null ? a.cur : info.cur);
       if (num0(a.paid)) s += ' · ' + t('chat_aPaid', { m: money(a.paid, a.cur) });
-      return { icon: info.icon, color: info.color, text: s + day, warn: !a.personId && !a.newPerson };
+      return { icon: info.icon, color: info.color, text: s + day, warn: badPerson || (!a.personId && !a.newPerson) };
     }
     case 'payment':
-      return { icon: 'coin', color: 'var(--good)', text: t(a.dir === 'out' ? 'chat_aPayOut' : 'chat_aPayIn', { who: who() || '—', m: money(a.amount, a.cur) }) + day };
+      return { icon: 'coin', color: 'var(--good)', text: t(a.dir === 'out' ? 'chat_aPayOut' : 'chat_aPayIn', { who: who() || '—', m: money(a.amount, a.cur) }) + day, warn: badPerson || (!a.personId && !a.newPerson) };
     case 'dairy': {
       const p = productById(a.productId);
       return { icon: 'cheese', color: 'var(--c-dairy)', text: t('chat_aDairy', { q: qtyText(num0(a.qty), p ? p.unit : 'kg'), what: productName(p) }) + (num0(a.milkUsed) ? ' · ' + fmtNum(num0(a.milkUsed)) + ' L' : '') + day };
@@ -436,10 +457,113 @@ function chatSuggestions() {
   return out.slice(0, 6);
 }
 
+/* Fix one line of the confirmation card before saving: a small form with that action's fields.
+   Removing the last line cancels the card. Nothing touches the farm data until "Yes, save". */
+function editChatAction(msgId, i) {
+  const m = Chat.find(msgId), a = m && m.actions && m.actions[i];
+  if (!a || m.status !== 'pending') return;
+  const v = Object.assign({}, a);
+  const byName = (x, y) => (x.name || '').localeCompare(y.name || '');
+  const people = [{ value: '', label: t('choosePerson') }]
+    .concat(Store.state.people.slice().sort(byName).map(p => ({ value: p.id, label: p.name })))
+    .concat([{ value: '__new', label: '+ ' + t('newPerson') }]);
+  v.who = a.newPerson ? '__new' : (a.personId && personById(a.personId) ? a.personId : '');
+  v.newName = a.newPerson || '';
+  const whoFields = [
+    { key: 'who', label: t('chat_fWho'), type: 'select', options: people },
+    { key: 'newName', label: t('personName'), type: 'text', show: x => x.who === '__new' }
+  ];
+  const cur = { key: 'cur', label: t('currency'), type: 'cur' };
+  if (!v.cur) v.cur = S().cur;
+  let fields;
+  switch (a.type) {
+    case 'milking':
+      fields = [
+        { key: 'liters', label: t('chat_fLiters'), type: 'number', unit: 'L', required: true, positive: true },
+        { key: 'session', label: t('when'), type: 'seg', options: [{ value: 'morning', label: t('morning') }, { value: 'evening', label: t('evening') }] },
+        { key: 'animalId', label: t('chat_fCow'), type: 'select', options: [{ value: '', label: t('allCows') }].concat(activeAnimals(['cow']).map(c => ({ value: c.id, label: c.name }))) }
+      ];
+      break;
+    case 'eggs':
+      fields = [{ key: 'count', label: t('chat_fCount'), type: 'number', required: true, positive: true }];
+      break;
+    case 'sale': {
+      const items = [{ value: 'milk', label: t('item_milk') }, { value: 'eggs', label: t('item_eggs') }]
+        .concat(Store.state.products.filter(p => p.active !== false || p.id === a.item).map(p => ({ value: p.id, label: productName(p) })));
+      fields = [
+        { key: 'item', label: t('chat_fWhat'), type: 'select', options: items },
+        { key: 'qty', label: t('chat_fQty'), type: 'number', required: true, positive: true, unit: x => unitWord(itemInfo(x.item || 'milk').unit, 2) },
+        ...whoFields,
+        { key: 'price', label: t('chat_fPrice'), type: 'money', hint: t('chat_fPriceHint') },
+        { key: 'paid', label: t('chat_fPaid'), type: 'money' },
+        cur
+      ];
+      break;
+    }
+    case 'payment':
+      fields = [...whoFields,
+        { key: 'amount', label: t('amount'), type: 'money', required: true, positive: true },
+        { key: 'dir', label: t('chat_fDir'), type: 'seg', options: [{ value: 'in', label: t('chat_fDirIn') }, { value: 'out', label: t('chat_fDirOut') }] },
+        cur];
+      if (!v.dir) v.dir = 'in';
+      break;
+    case 'dairy':
+      fields = [
+        { key: 'productId', label: t('chat_fWhat'), type: 'select', options: Store.state.products.map(p => ({ value: p.id, label: productName(p) })) },
+        { key: 'qty', label: t('chat_fQty'), type: 'number', required: true, positive: true },
+        { key: 'milkUsed', label: t('chat_fMilkUsed'), type: 'number', unit: 'L' }
+      ];
+      break;
+    case 'feed':
+      fields = [{ key: 'qty', label: t('chat_fQty'), type: 'number' }, { key: 'total', label: t('total'), type: 'money' }, cur];
+      break;
+    case 'expense':
+    case 'income':
+      fields = [{ key: 'title', label: t('chat_fTitle'), type: 'text', required: true }, { key: 'amount', label: t('amount'), type: 'money', required: true, positive: true }, cur];
+      break;
+    case 'note':
+      fields = [{ key: 'title', label: t('chat_fTitle'), type: 'textarea', required: true }];
+      break;
+    default:
+      fields = [];
+  }
+  fields.push({ key: 'date', label: t('date'), type: 'date', required: true });
+  if (!D.valid(v.date)) v.date = D.today();
+
+  openForm({
+    title: describeAction(a).text,
+    values: v,
+    fields,
+    saveLabel: t('chat_apply'),
+    savedMsg: t('chat_changed'),
+    deleteMsg: t('chat_removeAsk'),
+    validate: out => (fields.some(f => f.key === 'who') && out.who === '__new' && !(out.newName || '').trim() ? t('fillRequired') : null),
+    onSave: out => {
+      const na = Object.assign({}, a);
+      for (const f of fields) if (f.key !== 'who' && f.key !== 'newName') na[f.key] = out[f.key] === '' ? null : out[f.key];
+      if (fields.some(f => f.key === 'who')) {
+        delete na.personId; delete na.newPerson;
+        if (out.who === '__new') na.newPerson = (out.newName || '').trim();
+        else if (out.who) na.personId = out.who;
+      }
+      if (na.animalId === '') na.animalId = null;
+      m.actions[i] = na;
+      Chat.persist();
+    },
+    onDelete: () => {
+      m.actions.splice(i, 1);
+      if (!m.actions.length) m.status = 'cancelled';
+      Chat.persist();
+    }
+  });
+}
+
 function chatBubble(m) {
   if (m.who === 'me') {
     const body = m.voice ? icon('mic') + '<span>' + (m.text ? esc(m.text) : '<i>' + esc(t('chat_voiceMsg')) + ' · ' + fmtSecs(m.secs || 0) + '</i>') + '</span>' : esc(m.text);
-    return '<div class="msg me' + (m.voice ? ' voice' : '') + '">' + body + '</div>';
+    return m.text
+      ? '<button type="button" class="msg me' + (m.voice ? ' voice' : '') + '" data-act="chat.reuse" data-id="' + m.id + '" title="' + esc(t('chat_tapToEdit')) + '">' + body + '</button>'
+      : '<div class="msg me voice">' + body + '</div>';
   }
   if (m.who === 'err') {
     return '<div class="msg err">' + icon('info') + '<div><p>' + esc(m.text) + '</p>' + (m.detail ? '<code>' + esc(m.detail) + '</code>' : '') +
@@ -457,8 +581,15 @@ function chatBubble(m) {
   if (acts.length || unclear.length) {
     html += '<div class="confirm-card ' + (m.status || '') + '">';
     if (acts.length) {
-      html += '<h3>' + esc(m.status === 'saved' ? t('chat_savedTitle') : m.status === 'cancelled' ? t('chat_cancelledTitle') : t('chat_willSave')) + '</h3><ul>' +
-        acts.map(a => { const d = describeAction(a); return '<li' + (d.warn ? ' class="warn"' : '') + '><span class="act-ic" style="--c:' + d.color + '">' + icon(d.icon) + '</span><span>' + esc(d.text) + '</span></li>'; }).join('') + '</ul>';
+      const head = { saved: 'chat_savedTitle', cancelled: 'chat_cancelledTitle', replaced: 'chat_replacedTitle' }[m.status] || 'chat_willSave';
+      const editable = m.status === 'pending';
+      html += '<h3>' + esc(t(head)) + '</h3><ul>' + acts.map((a, i) => {
+        const d = describeAction(a);
+        const inner = '<span class="act-ic" style="--c:' + d.color + '">' + icon(d.icon) + '</span><span class="act-txt">' + esc(d.text) + '</span>';
+        return '<li' + (d.warn ? ' class="warn"' : '') + '>' + (editable
+          ? '<button type="button" class="act-line" data-act="chat.edit" data-id="' + m.id + '" data-i="' + i + '" aria-label="' + esc(t('edit') + ': ' + d.text) + '">' + inner + icon('edit', 'act-edit') + '</button>'
+          : inner) + '</li>';
+      }).join('') + '</ul>' + (editable ? '<p class="act-hint">' + esc(t('chat_editHint')) + '</p>' : '');
     }
     if (unclear.length) html += '<div class="unclear">' + icon('info') + '<div><b>' + esc(t('chat_unclearTitle')) + '</b>' + unclear.map(u => '<p>' + esc(u) + '</p>').join('') + '</div></div>';
     if (m.status === 'pending') {
@@ -490,7 +621,16 @@ Views.chat = {
       html += '<div class="chat-hello"><span class="chat-hello-ic">' + icon('mic') + '</span><h2>' + esc(t('chat_helloTitle')) + '</h2><p>' + esc(t('chat_helloText')) + '</p>' +
         '<p class="chat-sug-title">' + esc(t('chat_sugTitle')) + '</p><div class="chat-examples">' + sugs.map(sugBtn).join('') + '</div></div>';
     } else {
-      html += Chat.msgs.map(chatBubble).join('');
+      let lastDay = '';
+      for (const m of Chat.msgs) {
+        const day = D.fmt(new Date(m.at || Date.now()));
+        if (day !== lastDay) {
+          const today = D.today();
+          html += '<div class="chat-day"><span>' + esc(day === today ? t('today') : day === D.add(today, -1) ? t('chat_yesterday') : fmtDate(day, 'full')) + '</span></div>';
+          lastDay = day;
+        }
+        html += chatBubble(m);
+      }
     }
     html += '</div>';
 
@@ -548,6 +688,9 @@ Actions['chat.fill'] = d => {
   if (m) ta.setSelectionRange(m.index, m.index + m[0].length); else ta.setSelectionRange(ta.value.length, ta.value.length);
 };
 Actions['chat.save'] = d => Chat.save(d.id);
+Actions['chat.edit'] = d => editChatAction(d.id, Number(d.i));
+// tap my own message: put it back in the box to fix and send again
+Actions['chat.reuse'] = d => { const m = Chat.find(d.id); if (m && m.text && !Chat.busy && !Chat.rec) Actions['chat.fill']({ text: m.text }); };
 Actions['chat.cancel'] = d => Chat.cancel(d.id);
 Actions['chat.undo'] = d => Chat.undo(d.id);
 Actions['chat.retry'] = d => { const p = Chat._retry[d.id]; if (p) Chat.submit(p); };

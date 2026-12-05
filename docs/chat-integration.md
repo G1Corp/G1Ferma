@@ -60,6 +60,19 @@ The middle tab (**Talk / Fol**) is the chat. When no webhook URL is set it runs 
 ```
 
 In n8n this is `{{$json.body.text}}`, `{{$json.body.context}}`, and so on.
+
+**Two more fields, also sent every time.** They're optional for n8n: ignore them and nothing breaks.
+
+```json
+"history": [
+  { "role": "user", "text": "milked 14 liters" },
+  { "role": "assistant", "text": "Which cow — Bardha or Lara?" }
+],
+"pending": [ { "type": "milking", "date": "2026-12-05", "liters": 14, "animalId": null } ]
+```
+
+- `history` holds the last 6 turns, oldest first. With it, the AI understands a farmer who answers "Bardha" to its own question.
+- `pending` holds the actions on the card still waiting for Save, or `[]`. With it, the farmer can correct by talking: "no, 12 liters".
 `lang` is `sq` or `en` (the app language). `cows` includes bulls and calves, with `type` added, and only active animals.
 
 ### Request B: voice (`multipart/form-data`)
@@ -68,7 +81,7 @@ In n8n this is `{{$json.body.text}}`, `{{$json.body.context}}`, and so on.
 | --- | --- |
 | `audio` | The recording, `voice.webm` (Chrome/Android, Opus) or `voice.m4a` (iPhone Safari) |
 | `lang`, `today` | Plain text, as above |
-| `context` | **A JSON string**: parse it with `{{ JSON.parse($json.body.context) }}` |
+| `context`, `history`, `pending` | **JSON strings**: parse them with `{{ JSON.parse($json.body.context) }}` and so on |
 
 There is no `text` field. In the Webhook node, turn on **Binary Data** (property name `audio`) and pass that binary to the ElevenLabs speech-to-text HTTP Request node. The easiest way to branch: if `$binary.audio` exists, run STT, else use `body.text`.
 
@@ -85,6 +98,7 @@ There is no `text` field. In the Webhook node, turn on **Binary Data** (property
 }
 ```
 
+- `replacesPrevious: true` is **optional, added by this page**. Send it when this answer corrects the `pending` card ("no, 12 liters"). The app crosses out the old card so only the corrected one can be saved. Leave it out for a new, separate entry.
 - `audio` is **optional, added by this page**, and is the spoken reply. Send base64 (`audioMime` defaults to `audio/mpeg`), or send `audioUrl` instead. The app plays it once and shows a 🔊 button to replay it. If it is missing, the app just shows the text.
 - **The app is forgiving:** it also accepts `[ {…} ]`, `{ "output": {…} }` (what AI nodes often produce), and `actions`/`unclear` sent as JSON strings. Still, aim for the clean shape.
 - `transcript` matters for voice: it replaces "Voice message" in the farmer's bubble so they can see what was heard.
@@ -108,6 +122,9 @@ There is no `text` field. In the Webhook node, turn on **Binary Data** (property
 - `unclear` is a list of **short questions in the farmer's language**, for example `"Which cow — Bardha or Laramane?"`. They are shown in a yellow box under the card. If there are no actions, send `unclear` (and a `reply`) and the farmer just answers in the chat.
 - `date` should be `today` unless the farmer said "yesterday" and so on. Only dates other than today are shown on the card.
 
+- **Corrections:** if the message corrects `pending` ("no", "jo", "not 14, 12", "it was Drita"), return the **full corrected list** of actions with `replacesPrevious: true`, not only the changed one.
+- **Answers to your own questions:** read `history`. If the last assistant turn asked "Which cow?" and the farmer says "Bardha", complete the earlier action.
+
 ## Person 4: `actions.js`, the interface the chat calls
 
 When the farmer taps **Yes, save**, the chat calls:
@@ -125,6 +142,8 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 
 `actions.js` is already loaded in `index.html`, before `chat.js`. Until `FermaActions` exists, Save shows "Saving from the chat is not ready yet (actions.js)". After a save the chat does not re-render other tabs; they render fresh when opened.
 
+**Before the save (what the farmer can change):** each line of the card can be tapped to edit it in a small form (amount, buyer, price, date…) or removed. The chat changes only its own copy of the actions, so `apply()` always receives the final list. A buyer typed in there arrives as `newPerson`, and the chat never creates people itself. The chat also stops a second tap on Save while `apply()` is still running.
+
 ## Person 5: Supabase and `sync.js`
 
 - `sync.js` is already loaded (last, before `app.js`). The Supabase client `<script>` is ready but commented out in `index.html`. Tell me (Person 1) when to turn it on, or just uncomment it. It loads from a CDN, so `sync.js` must still work when it fails to load offline (`typeof supabase === 'undefined'`).
@@ -141,4 +160,4 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 - `ui.js`: forms fold date (when it is today), currency and the optional note under **More details**. A field can opt in or out with `advanced: true | false`.
 - `i18n.js`: all `chat_*` strings plus `nav_chat`. **The Albanian wording needs a check by someone native, ideally the farmer.**
 - `app.css`: a "Chat tab" section at the end.
-- `sw.js`: new files added, `CACHE` → `ferma-1.6.0`.
+- `sw.js`: new files added, `CACHE` → `ferma-1.6.1`.

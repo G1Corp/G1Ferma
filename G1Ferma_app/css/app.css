@@ -612,3 +612,20 @@ body.chat-on #toast { bottom: calc(var(--tabs-h) + var(--safe-b) + var(--chatbar
   body.chat-on .chat-bar [data-act="chat.rec"] { display: none; }
   body.chat-rec #tabs button.tab-talk .ic { background: var(--danger); animation: chat-pulse 1.4s infinite; }
 }
+
+/* ---------- Chat: editable card, day separators ---------- */
+button.msg.me { text-align: left; cursor: pointer; }
+button.msg.me:active { background: var(--pri-d); }
+.confirm-card li { display: block; }
+.confirm-card li > .act-ic { vertical-align: middle; }
+.confirm-card li:not(:has(.act-line)) { display: flex; align-items: center; gap: 12px; }
+.act-line { display: flex; align-items: center; gap: 12px; width: 100%; padding: 4px 6px; margin: -4px -6px; border-radius: 12px; font-size: 18px; font-weight: 600; text-align: left; color: inherit; }
+.act-line:active { background: #f1efe7; }
+.act-txt { flex: 1; }
+.act-edit { width: 20px; height: 20px; color: var(--ink3); }
+.act-hint { font-size: 14px; color: var(--ink3); margin-top: -4px; }
+.confirm-card.replaced { border-left-color: var(--line); opacity: .55; }
+.confirm-card.replaced li { text-decoration: line-through; }
+.chat-day { display: flex; justify-content: center; margin: 6px 0 2px; }
+.chat-day span { font-size: 13px; font-weight: 650; color: var(--ink2); background: #ecebe6; padding: 3px 12px; border-radius: 999px; }
+@media (min-width: 900px) { .act-line:hover { background: #f7f5ee; } }
