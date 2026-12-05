@@ -40,6 +40,7 @@ const MEAT_PAIRED = ['half', 'frontQuarter', 'hindQuarter', 'leg', 'shoulder', '
 const MEAT_LOOSE = ['minced', 'mixed', 'bones', 'other'];                                                       // only limited by kg
 const MEAT_PARENT = { half: 'whole', head: 'whole', offal: 'whole', frontQuarter: 'half', hindQuarter: 'half', shoulder: 'frontQuarter', ribs: 'frontQuarter', leg: 'hindQuarter', loin: 'hindQuarter', fillet: 'hindQuarter', flank: 'hindQuarter' };
 const MEAT_EPS = 0.01;
+const MEAT_BY_WEIGHT = { whole: 1, half: 0.5 };  // sold by the animal's weight: the share of it they are
 
 /* A piece is 'whole', 'neck', 'leg:L', 'half:R', or a loose part name like 'minced' */
 function meatPieces(part, side) {
@@ -227,7 +228,7 @@ Views.meat = {
       (sales.length ? '<div class="rows">' + sales.map(x =>
         '<button class="row" data-act="meat.sale.edit" data-id="' + x.id + '"><span class="row-ic" style="--c:' + (x.kept ? 'var(--c-note)' : 'var(--c-bull)') + '">' + icon('meat') + '</span>' +
         '<span class="row-main"><b>' + esc(partName(x)) + '</b><small class="strong">' + esc(meatBuyer(x)) + '</small><small>' + esc(fmtDate(x.date, 'short') + ' · ' + fmtNum(x.kg, 2) + ' kg' +
-          (x.kept ? '' : ' × ' + fmtMoney(x.pricePerKg, x.cur, true)) + (x.part === 'whole' ? ' · ' + t(x.basis === 'live' ? 'byLive' : 'byMeat') : '')) + '</small>' +
+          (x.kept ? '' : ' × ' + fmtMoney(x.pricePerKg, x.cur, true)) + (MEAT_BY_WEIGHT[x.part] ? ' · ' + t(x.basis === 'live' ? 'byLive' : 'byMeat') : '')) + '</small>' +
           (conflicts[x.id] ? warn(t('takenTwice', { p: meatPieceName(conflicts[x.id].piece.split(':')[0], conflicts[x.id].piece.split(':')[1] || '', conflicts[x.id].sale.partOther), who: meatBuyer(conflicts[x.id].sale), date: fmtDate(conflicts[x.id].sale.date, 'short') })) : '') + '</span>' +
         '<span class="row-end">' + (x.kept ? '' : esc(fmtMoney(meatTotal(x), x.cur))) + '</span>' + icon('chev', 'row-chev') + '</button>').join('') + '</div>'
         : '<p class="muted pad">' + esc(t('noParts')) + '</p>') + '</section>';
@@ -305,7 +306,12 @@ const MeatForms = {
       : { part: firstPart, partOther: '', personId: '', date: D.today(), kg: '', basis: 'meat', pricePerKg: '', cur: S().cur, paid: 'none', note: '' };
     if (!base.side) base.side = MEAT_PAIRED.includes(base.part) ? (existing ? meatGuessSide(base.part, taken) : sidesFree(base.part)[0] || 'L') : 'L';
     const isKept = v => v.personId === '__kept';
-    const basisOf = v => (v.part === 'whole' && canBasis ? (v.basis || 'meat') : 'meat');
+    const basisOf = v => (MEAT_BY_WEIGHT[v.part] && canBasis ? (v.basis || 'meat') : 'meat');
+    // whole or half: the kg follow from the weight it is sold by (a half is half of it, both halves all of it)
+    const autoKg = v => {
+      const share = v.part === 'half' && v.side === 'both' ? 1 : MEAT_BY_WEIGHT[v.part];
+      return round2((basisOf(v) === 'live' ? b.liveKg : b.meatKg) * share);
+    };
     const yieldR = canBasis ? b.meatKg / b.liveKg : 1;
     // the most kg that can be written: for a whole animal sold by full weight, counted in full weight
     const maxKg = v => (kgLeft == null ? null : basisOf(v) === 'live' ? kgLeft / yieldR : kgLeft);
@@ -349,7 +355,7 @@ const MeatForms = {
         { key: 'partOther', label: t('partNameLabel'), type: 'text', show: v => v.part === 'other' },
         { key: 'side', label: t('whichSide'), type: 'seg', show: v => MEAT_PAIRED.includes(v.part), options: ['L', 'R', 'both'].map(sd => ({ value: sd, label: cap(t('side_' + sd)) })) },
         { key: 'free_info', type: 'info', render: freeInfo },
-        canBasis && { key: 'basis', label: t('soldBy'), type: 'seg', show: v => v.part === 'whole', options: [{ value: 'live', label: t('byLive') + ' (' + fmtNum(b.liveKg, 1) + ' kg)' }, { value: 'meat', label: t('byMeat') + ' (' + fmtNum(b.meatKg, 1) + ' kg)' }] },
+        canBasis && { key: 'basis', label: t('soldBy'), type: 'seg', show: v => !!MEAT_BY_WEIGHT[v.part], options: [{ value: 'live', label: t('byLive') }, { value: 'meat', label: t('byMeat') }] },
         { key: 'personId', label: t('whoTookIt'), type: 'person', allowCash: true, allowKept: true },
         { key: 'date', label: t('date'), type: 'date', required: true },
         { key: 'kg', label: t('howManyKg'), type: 'number', unit: 'kg', required: true, positive: true },
@@ -372,10 +378,10 @@ const MeatForms = {
       onChange(v, key, api) {
         if (key === 'part' && MEAT_PAIRED.includes(v.part)) api.set('side', sidesFree(v.part)[0] || 'L');
         setTimeout(() => paint(v), 0);
-        if (!canBasis) return;
+        if (!MEAT_BY_WEIGHT[v.part] || !(b.meatKg > 0)) return;
         const dec = n => String(n).replace('.', numLocale() === 'de-DE' ? ',' : '.');
-        if (key === 'part' && v.part === 'whole') { api.set('basis', 'live'); api.set('kg', dec(b.liveKg)); }
-        if (key === 'basis' && v.part === 'whole') api.set('kg', dec(v.basis === 'live' ? b.liveKg : b.meatKg));
+        if (key === 'part' && canBasis) api.set('basis', 'live');
+        if (key === 'part' || key === 'basis' || key === 'side') api.set('kg', dec(autoKg(v)));
       },
       validate(v) {
         if (!isKept(v) && !(v.pricePerKg > 0)) return t('enterPrice');
@@ -394,7 +400,7 @@ const MeatForms = {
         s.personId = s.kept ? null : (v.personId || null);
         s.part = v.part; s.partOther = v.partOther || ''; s.date = v.date; s.kg = v.kg;
         s.side = MEAT_PAIRED.includes(v.part) ? v.side || 'L' : '';
-        s.basis = v.part === 'whole' && canBasis ? (v.basis || 'meat') : 'meat';
+        s.basis = basisOf(v);
         s.pricePerKg = s.kept ? 0 : (v.pricePerKg || 0); s.cur = v.cur; s.note = v.note || '';
         if (!existing) {
           Store.state.meatSales.push(s);
