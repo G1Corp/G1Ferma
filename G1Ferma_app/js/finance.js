@@ -37,7 +37,7 @@ Views.finance = {
     };
     html += '<div class="two-col">' +
       breakdown(t('income'), [[t('fin_milk'), f.inc.milk], [t('fin_eggs'), f.inc.eggs], [t('fin_dairy'), f.inc.dairy], [t('fin_meat'), f.inc.meat], [t('fin_otherInc'), f.inc.other]], f.income, 'var(--c-inc)') +
-      breakdown(t('expenses'), [[t('fin_feed'), f.exp.feed], [t('fin_vet'), f.exp.vet], [t('fin_butcher'), f.exp.butcher], [t('fin_animals'), f.exp.animals], [t('fin_otherExp'), f.exp.other]], f.expense, 'var(--c-exp)') + '</div>';
+      breakdown(t('expenses'), [[t('fin_feed'), f.exp.feed], [t('fin_vet'), f.exp.vet], [t('fin_butcher'), f.exp.butcher], [t('fin_otherExp'), f.exp.other]], f.expense, 'var(--c-exp)') + '</div>';
 
     // 12 months of the year in view
     const year = (Fin.mode === 'all' ? today : Fin.cursor).slice(0, 4);

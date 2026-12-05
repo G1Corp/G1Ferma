@@ -382,7 +382,7 @@ function financeTotals(from, to, cur) {
   cur = cur || S().cur;
   const st = Store.state;
   const inc = { milk: 0, eggs: 0, dairy: 0, meat: 0, other: 0 };
-  const exp = { feed: 0, vet: 0, butcher: 0, animals: 0, other: 0 };
+  const exp = { feed: 0, vet: 0, butcher: 0, other: 0 };
   for (const e of st.ledger) {
     if (!isSale(e) || !inRange(e.date, from, to)) continue;
     const k = e.item === 'milk' ? 'milk' : e.item === 'eggs' ? 'eggs' : 'dairy';
@@ -396,9 +396,8 @@ function financeTotals(from, to, cur) {
   for (const f of st.feed) if (inRange(f.date, from, to)) exp.feed += conv(f.total, f.cur, cur);
   for (const e of st.events) if (e.type === 'vet' && e.cost && inRange(e.date, from, to)) exp.vet += conv(e.cost, e.cur, cur);
   for (const b of st.butchers) if (b.cost && inRange(b.date, from, to)) exp.butcher += conv(b.cost, b.cur, cur);
-  for (const a of st.animals) if (a.bought && a.buyPrice > 0 && inRange(a.buyDate, from, to)) exp.animals += conv(a.buyPrice, a.cur, cur);
   const income = inc.milk + inc.eggs + inc.dairy + inc.meat + inc.other;
-  const expense = exp.feed + exp.vet + exp.butcher + exp.animals + exp.other;
+  const expense = exp.feed + exp.vet + exp.butcher + exp.other;
   return { inc, exp, income, expense, profit: income - expense };
 }
 
