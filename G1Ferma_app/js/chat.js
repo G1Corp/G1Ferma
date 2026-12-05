@@ -18,6 +18,8 @@ ICONS.refresh = '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>';
 const CHAT_LOG_KEY = 'ferma-chat-log';      // conversation, this device only (not farm data, not synced)
 const CHAT_CFG_KEY = 'ferma-chat-config';   // per-device override of FERMA_CONFIG (testing)
 const CHAT_MAX_LOG = 60;
+const CHAT_MEMORY_TURNS = 12;               // turns sent as history (user + assistant)
+const CHAT_MEMORY_MS = 12 * 3600 * 1000;    // only turns from the last 12 hours, so yesterday's talk doesn't confuse today
 const CHAT_MAX_REC_MS = 60000;
 const CHAT_MIN_REC_MS = 700;
 
@@ -99,14 +101,24 @@ const Chat = {
   },
 
   /* ---------- Talking to n8n ---------- */
-  /* The conversation so far, so the AI understands answers like "Bardha" to its own question
-     "Which cow?", and the card still waiting for Save, so "no, 12 liters" can correct it. */
+  /* The conversation so far, so the AI remembers what was decided:
+     - history: the last turns (12 hours), each assistant turn with what its card held and what happened
+       to it ("[saved: …]", "[waiting for Save: …]", "[cancelled: …]"), so answers like "Bardha" to
+       "Which cow?" and "the same as this morning" make sense;
+     - cards still waiting from further back are added at the start, so they are not forgotten;
+     - pending: the newest card if it still waits, so "no, 12 liters" corrects that one (replacesPrevious). */
   conversation(skip) {
     const msgs = this.msgs.filter(m => !skip.includes(m));
-    const history = msgs.filter(m => (m.who === 'me' && m.text) || (m.who === 'bot' && m.status !== 'waiting' && (m.text || (m.unclear || []).length)))
-      .slice(-6).map(m => ({ role: m.who === 'me' ? 'user' : 'assistant', text: m.who === 'me' ? m.text : [m.text].concat(m.unclear || []).filter(Boolean).join(' ') }));
-    const last = msgs.filter(m => m.who === 'bot' && m.status === 'pending').pop();
-    return { history, pending: last ? last.actions : [], pendingMsg: last || null };
+    const cards = msgs.filter(m => m.who === 'bot' && (m.actions || []).length);
+    const newest = cards[cards.length - 1];
+    const pendingMsg = newest && newest.status === 'pending' ? newest : null;
+    const since = Date.now() - CHAT_MEMORY_MS;
+    const turns = msgs.filter(m => (m.at || 0) >= since && ((m.who === 'me' && m.text) ||
+      (m.who === 'bot' && m.status !== 'waiting' && (m.text || (m.unclear || []).length || (m.actions || []).length)))).slice(-CHAT_MEMORY_TURNS);
+    const history = turns.map(m => (m.who === 'me' ? { role: 'user', text: m.text } : { role: 'assistant', text: assistantTurn(m) }));
+    const older = cards.filter(m => m.status === 'pending' && !turns.includes(m));
+    if (older.length) history.unshift({ role: 'assistant', text: older.map(m => '[' + cardState(m.status) + ': ' + cardText(m) + ']').join(' ') });
+    return { history, pending: pendingMsg ? pendingMsg.actions : [], pendingMsg };
   },
 
   async request(payload, convo) {
@@ -226,7 +238,8 @@ const Chat = {
         raw: cfg.debug ? ans.raw : undefined,
         audio: ans.audio || undefined
       });
-      if (wait.audio) playAudio(wait.audio);
+      // the spoken reply plays by itself after a voice message; after typing, the 🔊 button plays it
+      if (wait.audio && mine && mine.voice) playAudio(wait.audio);
     } catch (e) {
       this.msgs = this.msgs.filter(m => m !== wait);
       const err = this.add({ who: 'err', text: t(e.key || 'chat_errNetwork'), detail: cfg.debug ? String(e.detail || e.message || '') : '' });
@@ -272,9 +285,17 @@ const Chat = {
     }
   },
   // the farmer's sentence that led to this card
+  // (empty when that sentence only answered the helper's question, e.g. "Left ribs": not a request to suggest)
   askedFor(m) {
     const i = this.msgs.indexOf(m);
-    for (let j = i - 1; j >= 0; j--) if (this.msgs[j].who === 'me') return this.msgs[j].text || '';
+    for (let j = i - 1; j >= 0; j--) {
+      if (this.msgs[j].who !== 'me') continue;
+      let k = j - 1;
+      while (k >= 0 && this.msgs[k].who !== 'bot') k--;
+      const before = k >= 0 ? this.msgs[k] : null;
+      if (before && (before.unclear || []).length) return '';
+      return this.msgs[j].text || '';
+    }
     return '';
   },
   cancel(id) {
@@ -301,6 +322,7 @@ const Chat = {
   /* ---------- Voice recording ---------- */
   async startRec() {
     if (this.rec || this.busy) return;
+    stopAudio();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast(t('chat_noMic')); return; }
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { toast(t('chat_micDenied')); return; }
@@ -348,7 +370,8 @@ const Chat = {
       onSave: v => {
         const out = { webhookUrl: (v.webhookUrl || '').trim(), webhookSecret: (v.webhookSecret || '').trim(), debug: !!v.debug };
         try { localStorage.setItem(CHAT_CFG_KEY, JSON.stringify(out)); } catch (e) { /* blocked */ }
-      }
+      },
+      noStore: true
     });
   },
   async clear() {
@@ -367,6 +390,15 @@ const Chat = {
 };
 
 /* ---------- Helpers ---------- */
+// how a card is described to the AI in history (English tags: they are for the AI, not shown to the farmer)
+function cardText(m) { return (m.actions || []).map(a => describeAction(a).text).join('; '); }
+function cardState(status) { return { saved: 'saved', cancelled: 'cancelled by the farmer', replaced: 'replaced by a correction' }[status] || 'waiting for Save'; }
+function assistantTurn(m) {
+  const parts = [m.text].concat(m.unclear || []);
+  if ((m.actions || []).length) parts.push('[' + cardState(m.status) + ': ' + cardText(m) + ']');
+  return parts.filter(Boolean).join(' ');
+}
+
 function chatError(key, detail) { const e = new Error(detail || key); e.key = key; e.detail = detail; return e; }
 function audioExt(mime) { return /mp4|m4a|aac/.test(mime || '') ? 'm4a' : /ogg/.test(mime || '') ? 'ogg' : /mpeg|mp3/.test(mime || '') ? 'mp3' : 'webm'; }
 function fmtSecs(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + pad2(s % 60); }
@@ -387,9 +419,22 @@ function normalizeAnswer(json) {
   return { transcript: String(a.transcript || ''), reply: String(a.reply || ''), actions, unclear, audio, replacesPrevious: !!(a.replacesPrevious || a.replaces), mock: !!a._mock, raw };
 }
 
+let chatAudio = null;
+function stopAudio() { if (chatAudio) { try { chatAudio.pause(); } catch (e) { /* gone */ } chatAudio = null; } }
 function playAudio(src) {
-  try { const au = new Audio(src); au.play().catch(() => { /* autoplay blocked: the speaker button still works */ }); } catch (e) { /* no audio */ }
+  stopAudio();
+  try { chatAudio = new Audio(src); chatAudio.play().catch(() => { /* autoplay blocked: the speaker button still works */ }); } catch (e) { /* no audio */ }
 }
+
+/* Does the reply say more than the card? A question, or a number the card doesn't show. */
+function replyAddsInfo(m) {
+  if (!m.text) return false;
+  if ((m.unclear || []).length || /\?/.test(m.text)) return true;
+  const nums = x => (x.match(/\d[\d.,]*/g) || []).map(n => n.replace(/[.,]/g, ''));   // 2.500 = 2,500 = 2500
+  const onCard = new Set(nums(cardText(m)));
+  return nums(m.text).some(n => !onCard.has(n));
+}
+const chatItemOk = item => item === 'milk' || item === 'eggs' || !!productById(item);
 
 /* One line of the confirmation card per action: { icon, color, text, warn } */
 function describeAction(a) {
@@ -409,16 +454,16 @@ function describeAction(a) {
       const info = itemInfo(a.item || 'milk');
       const price = a.price != null ? a.price : info.price;
       const total = num0(a.qty) * num0(price);
-      let s = clean(t('chat_aSale', { q: qtyText(num0(a.qty), info.unit), what: info.kind === 'dairy' ? info.name : '', who: who() || '—' }));
+      let s = clean(t(who() ? 'chat_aSale' : 'chat_aSaleCash', { q: qtyText(num0(a.qty), info.unit), what: info.kind === 'dairy' ? info.name : '', who: who() }));
       if (total) s += ' · ' + money(total, a.price != null ? a.cur : info.cur);
       if (num0(a.paid)) s += ' · ' + t('chat_aPaid', { m: money(a.paid, a.cur) });
-      return { icon: info.icon, color: info.color, text: s + day, warn: badPerson || (!a.personId && !a.newPerson) };
+      return { icon: info.icon, color: info.color, text: s + day, warn: badPerson || !chatItemOk(a.item || 'milk') };
     }
     case 'payment':
       return { icon: 'coin', color: 'var(--good)', text: t(a.dir === 'out' ? 'chat_aPayOut' : 'chat_aPayIn', { who: who() || '—', m: money(a.amount, a.cur) }) + day, warn: badPerson || (!a.personId && !a.newPerson) };
     case 'dairy': {
       const p = productById(a.productId);
-      return { icon: 'cheese', color: 'var(--c-dairy)', text: t('chat_aDairy', { q: qtyText(num0(a.qty), p ? p.unit : 'kg'), what: productName(p) }) + (num0(a.milkUsed) ? ' · ' + fmtNum(num0(a.milkUsed)) + ' L' : '') + day };
+      return { icon: 'cheese', color: 'var(--c-dairy)', text: t('chat_aDairy', { q: qtyText(num0(a.qty), p ? p.unit : 'kg'), what: p ? productName(p) : '?' }) + (num0(a.milkUsed) ? ' · ' + fmtNum(num0(a.milkUsed)) + ' L' : '') + day, warn: !p };
     }
     case 'feed': {
       const kind = L['feed_' + a.kind] ? t('feed_' + a.kind) : (a.kind || '');
@@ -442,10 +487,10 @@ function describeAction(a) {
       const part = typeof meatPieceName === 'function' ? meatPieceName(a.part || 'other', a.side && a.side !== 'both' ? a.side : '', a.partOther) : (a.part || '');
       const from = b ? ' · ' + butcherName(b) : ' · ?';
       if (a.type === 'meatKept') return { icon: 'meat', color: 'var(--c-bull)', text: t('chat_aMeatKept', { part, kg: fmtNum(num0(a.kg)) }) + from + day, warn: !b };
-      let txt = t('chat_aMeatSale', { part, kg: fmtNum(num0(a.kg)), who: who() || '—' });
+      let txt = t(who() ? 'chat_aMeatSale' : 'chat_aMeatSaleCash', { part, kg: fmtNum(num0(a.kg)), who: who() });
       if (num0(a.pricePerKg)) txt += ' · ' + money(num0(a.kg) * num0(a.pricePerKg), a.cur);
       if (num0(a.paid)) txt += ' · ' + t('chat_aPaid', { m: money(a.paid, a.cur) });
-      return { icon: 'meat', color: 'var(--c-bull)', text: txt + from + day, warn: !b || badPerson || (!a.personId && !a.newPerson) };
+      return { icon: 'meat', color: 'var(--c-bull)', text: txt + from + day, warn: !b || badPerson };
     }
     case 'sickness': {
       const an = animalById(a.animalId);
@@ -453,7 +498,8 @@ function describeAction(a) {
     }
     case 'breeding': {
       const an = animalById(a.animalId);
-      return { icon: 'heart', color: 'var(--c-breed)', text: t('chat_aBreeding', { name: an ? an.name : '?' }) + (a.method === 'ai' ? ' · ' + t('chat_ai') : '') + day, warn: !an };
+      const bull = a.bullId ? animalById(a.bullId) : null;
+      return { icon: 'heart', color: 'var(--c-breed)', text: t('chat_aBreeding', { name: an ? an.name : '?' }) + (a.method === 'ai' ? ' · ' + t('chat_ai') : bull ? ' · ' + bull.name : a.bullId ? ' · ?' : '') + day, warn: !an || (!!a.bullId && !bull) };
     }
     case 'vet': {
       const an = a.animalId ? animalById(a.animalId) : null;
@@ -461,14 +507,14 @@ function describeAction(a) {
     }
     case 'reservation': {
       const info = itemInfo(a.item || 'milk');
-      return { icon: info.icon, color: 'var(--c-res)', text: clean(t('chat_aReserve', { who: who() || '—', q: qtyText(num0(a.qty), info.unit), what: info.kind === 'dairy' ? info.name : '' })) + ' · ' + fmtDate(a.date, 'short'), warn: badPerson || (!a.personId && !a.newPerson) };
+      return { icon: info.icon, color: 'var(--c-res)', text: clean(t('chat_aReserve', { who: who() || '—', q: qtyText(num0(a.qty), info.unit), what: info.kind === 'dairy' ? info.name : '' })) + ' · ' + fmtDate(a.date, 'short'), warn: badPerson || (!a.personId && !a.newPerson) || !chatItemOk(a.item || 'milk') };
     }
     case 'stockCount': {
       const info = itemInfo(a.item || 'milk');
-      return { icon: info.icon, color: info.color, text: clean(t('chat_aStock', { q: qtyText(num0(a.qty), info.unit), what: info.kind === 'dairy' ? info.name : '' })) + day };
+      return { icon: info.icon, color: info.color, text: clean(t('chat_aStock', { q: qtyText(num0(a.qty), info.unit), what: info.kind === 'dairy' ? info.name : '' })) + day, warn: !chatItemOk(a.item || 'milk') };
     }
     case 'animal':
-      return { icon: 'cow', color: 'var(--c-bull)', text: t('chat_aAnimal', { type: t('type_' + (a.animalType || 'cow')).toLowerCase(), name: a.name || '' }) + (a.tag ? ' · ' + a.tag : '') };
+      return { icon: 'cow', color: 'var(--c-bull)', text: t('chat_aAnimal', { type: t('type_' + (a.animalType || 'cow')).toLowerCase(), name: a.name || '' }) + (a.tag ? ' · ' + a.tag : ''), warn: (!!a.motherId && !animalById(a.motherId)) || (!!a.fatherId && !animalById(a.fatherId)) };
     case 'flockCount':
       return { icon: 'hen', color: 'var(--c-egg)', text: t('chat_aFlock', { h: fmtNum(num0(a.hens), 0), r: fmtNum(num0(a.roosters), 0) }) };
     case 'person':
@@ -545,7 +591,8 @@ function chatSuggestions() {
     if (!last[e.personId] || e.date >= last[e.personId].date) last[e.personId] = e;
   }
   Object.keys(count).sort((a, b) => count[b] - count[a]).slice(0, 2).forEach(pid => {
-    const e = last[pid], info = itemInfo(e.item), who = first(personName(pid)), m = saleTotal(e);
+    const e = last[pid], info = itemInfo(e.item), who = first(personName(pid));
+    const m = (e.cur || S().cur) === S().cur ? saleTotal(e) : 0;   // "paid 420" only in the farm's own currency
     if (info.kind === 'milk') add(t(m ? 'sug_saleMilkPaid' : 'sug_saleMilk', { q: String(Math.round(e.qty || 1)), who, m: String(Math.round(m)) }));
     else add(t('sug_saleOther', { q: qtyText(e.qty || 1, info.unit), what: info.kind === 'dairy' ? info.name.toLowerCase() : '', who }));
   });
@@ -559,7 +606,8 @@ function chatSuggestions() {
   // the person who owes the most pays part of it
   const debtor = st.people.map(p => ({ p, b: personBalance(p.id) })).filter(x => x.b > 0).sort((a, b) => b.b - a.b)[0];
   // plain digits in amounts: '12.800' could be read as 12.8
-  if (debtor) add(t('sug_pay', { who: first(debtor.p.name), m: String(Math.max(100, Math.floor(debtor.b / 2 / 100) * 100)) }));
+  const step = S().cur === 'EUR' ? 5 : 100;   // about half of the debt, rounded: 100s of denars, 5s of euros
+  if (debtor) add(t('sug_pay', { who: first(debtor.p.name), m: String(Math.max(step, Math.floor(debtor.b / 2 / step) * step)) }));
 
   // dairy made, like last time
   const ld = newest(st.dairy)[0], prod = ld && productById(ld.productId);
@@ -581,32 +629,48 @@ function editChatAction(msgId, i) {
   if (!a || m.status !== 'pending') return;
   const v = Object.assign({}, a);
   const byName = (x, y) => (x.name || '').localeCompare(y.name || '');
-  const people = [{ value: '', label: t('choosePerson') }]
+  const choose = [{ value: '', label: t('choose') }];
+  const animalOptions = (types, empty) => [{ value: '', label: empty || t('choose') }].concat(activeAnimals(types).map(c => ({ value: c.id, label: c.name })));
+  // ids the farm doesn't have are cleared, so the farmer picks again instead of saving a wrong one
+  const keepAnimal = k => { if (v[k] && !animalById(v[k])) v[k] = ''; };
+
+  // who: a person, a new person, or (for sales) nobody = cash
+  const cashOk = a.type === 'sale' || a.type === 'meatSale';
+  const needsWho = a.type === 'payment' || a.type === 'reservation';
+  const people = [{ value: '', label: cashOk ? t('cashSale') : t('choosePerson') }]
     .concat(Store.state.people.slice().sort(byName).map(p => ({ value: p.id, label: p.name })))
     .concat([{ value: '__new', label: '+ ' + t('newPerson') }]);
   v.who = a.newPerson ? '__new' : (a.personId && personById(a.personId) ? a.personId : '');
   v.newName = a.newPerson || '';
   const whoFields = [
-    { key: 'who', label: t('chat_fWho'), type: 'select', options: people },
+    { key: 'who', label: t('chat_fWho'), type: 'select', options: people, required: needsWho },
     { key: 'newName', label: t('personName'), type: 'text', show: x => x.who === '__new' }
   ];
   const cur = { key: 'cur', label: t('currency'), type: 'cur' };
   if (!v.cur) v.cur = S().cur;
+  const itemSelect = () => {
+    if (!chatItemOk(v.item || 'milk')) v.item = '';
+    else if (!v.item) v.item = 'milk';
+    return { key: 'item', label: t('chat_fWhat'), type: 'select', required: true, options: (v.item ? [] : choose).concat(itemOptions(v.item)) };
+  };
+
   let fields;
   switch (a.type) {
     case 'milking':
+      keepAnimal('animalId');
+      if (v.session !== 'morning' && v.session !== 'evening') v.session = '';
       fields = [
         { key: 'liters', label: t('chat_fLiters'), type: 'number', unit: 'L', required: true, positive: true },
-        { key: 'session', label: t('when'), type: 'seg', options: [{ value: 'morning', label: t('morning') }, { value: 'evening', label: t('evening') }] },
-        { key: 'animalId', label: t('chat_fCow'), type: 'select', options: [{ value: '', label: t('allCows') }].concat(activeAnimals(['cow']).map(c => ({ value: c.id, label: c.name }))) }
+        { key: 'session', label: t('when'), type: 'seg', options: [{ value: '', label: t('chat_wholeDay') }, { value: 'morning', label: t('morning') }, { value: 'evening', label: t('evening') }] },
+        { key: 'animalId', label: t('chat_fCow'), type: 'select', options: animalOptions(['cow'], t('allCows')) }
       ];
       break;
     case 'eggs':
       fields = [{ key: 'count', label: t('chat_fCount'), type: 'number', required: true, positive: true }];
       break;
-    case 'sale': {
+    case 'sale':
       fields = [
-        { key: 'item', label: t('chat_fWhat'), type: 'select', options: itemOptions(a.item) },
+        itemSelect(),
         { key: 'qty', label: t('chat_fQty'), type: 'number', required: true, positive: true, unit: x => unitWord(itemInfo(x.item || 'milk').unit, 2) },
         ...whoFields,
         { key: 'price', label: t('chat_fPrice'), type: 'money', hint: t('chat_fPriceHint') },
@@ -614,7 +678,6 @@ function editChatAction(msgId, i) {
         cur
       ];
       break;
-    }
     case 'payment':
       fields = [...whoFields,
         { key: 'amount', label: t('amount'), type: 'money', required: true, positive: true },
@@ -623,15 +686,32 @@ function editChatAction(msgId, i) {
       if (!v.dir) v.dir = 'in';
       break;
     case 'dairy':
+      if (!productById(v.productId)) v.productId = '';
       fields = [
-        { key: 'productId', label: t('chat_fWhat'), type: 'select', options: Store.state.products.map(p => ({ value: p.id, label: productName(p) })) },
+        { key: 'productId', label: t('chat_fWhat'), type: 'select', required: true, options: (v.productId ? [] : choose).concat(Store.state.products.filter(p => p.active !== false || p.id === v.productId).map(p => ({ value: p.id, label: productName(p) }))) },
         { key: 'qty', label: t('chat_fQty'), type: 'number', required: true, positive: true },
         { key: 'milkUsed', label: t('chat_fMilkUsed'), type: 'number', unit: 'L' }
       ];
       break;
-    case 'feed':
-      fields = [{ key: 'qty', label: t('chat_fQty'), type: 'number' }, { key: 'total', label: t('total'), type: 'money' }, cur];
+    case 'feed': {
+      // kind and unit as the Feed form knows them; anything else is "other" with its own name
+      const k = String(v.kind || '').toLowerCase();
+      if (!FEED_TYPES.includes(k) || k === 'other') { v.kindOther = v.kindOther || (k === 'other' ? '' : v.kind || ''); v.kind = 'other'; } else v.kind = k;
+      let u = String(v.unit || '').toLowerCase().replace(/s$/, '');
+      u = { ton: 't', tonne: 't', kilo: 'kg', kilogram: 'kg' }[u] || u;
+      v.unit = FEED_UNITS.includes(u) ? u : 'kg';
+      v.paid = v.paid !== false;
+      fields = [
+        { key: 'kind', label: t('whatFeed'), type: 'select', options: FEED_TYPES.map(x => ({ value: x, label: t('feed_' + x) })) },
+        { key: 'kindOther', label: t('name'), type: 'text', show: x => x.kind === 'other', required: true },
+        { key: 'qty', label: t('chat_fQty'), type: 'number' },
+        { key: 'unit', label: t('unit'), type: 'seg', options: FEED_UNITS.map(x => ({ value: x, label: tn('unit_' + x, 2) })) },
+        { key: 'total', label: t('total'), type: 'money' }, cur,
+        { key: 'supplier', label: t('boughtFrom'), type: 'text' },
+        { key: 'paid', label: t('alreadyPaid'), type: 'toggle' }
+      ];
       break;
+    }
     case 'expense':
     case 'income':
       fields = [{ key: 'title', label: t('chat_fTitle'), type: 'text', required: true }, { key: 'amount', label: t('amount'), type: 'money', required: true, positive: true }, cur];
@@ -640,47 +720,66 @@ function editChatAction(msgId, i) {
       fields = [{ key: 'title', label: t('chat_fTitle'), type: 'textarea', required: true }];
       break;
     case 'slaughter':
+      keepAnimal('animalId');
       fields = [
-        { key: 'name', label: t('name'), type: 'text', show: () => !a.animalId },
+        { key: 'animalId', label: t('chat_fAnimal'), type: 'select', options: animalOptions(null, t('chat_notInList')) },
+        { key: 'name', label: t('name'), type: 'text', show: x => !x.animalId },
         { key: 'liveKg', label: t('chat_fLiveKg'), type: 'number', unit: 'kg' },
         { key: 'meatKg', label: t('chat_fMeatKg'), type: 'number', unit: 'kg' },
         { key: 'cost', label: t('chat_fCost'), type: 'money' }, cur];
       break;
     case 'meatSale':
+    case 'meatKept': {
+      // which slaughtered animal, which part and side: the save checks what is still free
+      if (!byId('butchers', v.butcherId)) v.butcherId = '';
+      if (!MEAT_PARTS.includes(v.part)) v.part = 'other';
+      if (!['L', 'R', 'both'].includes(v.side)) v.side = '';
+      const bOf = x => byId('butchers', x.butcherId);
+      const butchers = Store.state.butchers.slice().sort((x, y) => (x.date < y.date ? 1 : -1)).map(b => ({ value: b.id, label: butcherName(b) + ' · ' + fmtDate(b.date, 'short') }));
       fields = [
-        { key: 'kg', label: t('chat_fKg'), type: 'number', unit: 'kg', required: true, positive: true },
-        { key: 'pricePerKg', label: t('chat_fPricePerKg'), type: 'money', required: true },
-        ...whoFields,
-        { key: 'paid', label: t('chat_fPaid'), type: 'money' }, cur];
+        { key: 'butcherId', label: t('chat_fFromAnimal'), type: 'select', required: true, options: (v.butcherId ? [] : choose).concat(butchers) },
+        { key: 'part', label: t('whichPart'), type: 'select', options: MEAT_PARTS.map(x => ({ value: x, label: t('part_' + x) })) },
+        { key: 'partOther', label: t('partNameLabel'), type: 'text', show: x => x.part === 'other' },
+        { key: 'side', label: t('whichSide'), type: 'seg', show: x => MEAT_PAIRED.includes(x.part), options: ['L', 'R', 'both'].map(x => ({ value: x, label: t('side_' + x) })) },
+        { key: 'basis', label: t('soldBy'), type: 'seg', show: x => !!MEAT_BY_WEIGHT[x.part] && !!bOf(x) && bOf(x).liveKg > 0, options: [{ value: 'live', label: t('byLive') }, { value: 'meat', label: t('byMeat') }] },
+        { key: 'kg', label: t('chat_fKg'), type: 'number', unit: 'kg', required: true, positive: true }];
+      if (a.type === 'meatSale') fields.push({ key: 'pricePerKg', label: t('chat_fPricePerKg'), type: 'money', required: true, positive: true }, ...whoFields, { key: 'paid', label: t('chat_fPaid'), type: 'money' }, cur);
       break;
-    case 'meatKept':
-      fields = [{ key: 'kg', label: t('chat_fKg'), type: 'number', unit: 'kg', required: true, positive: true }];
-      break;
+    }
     case 'sickness':
+      keepAnimal('animalId');
+      fields = [{ key: 'animalId', label: t('chat_fAnimal'), type: 'select', required: true, options: animalOptions(null) },
+        { key: 'what', label: t('chat_fWhatWrong'), type: 'text', required: true }];
+      break;
     case 'breeding':
-      fields = [{ key: 'animalId', label: t('chat_fAnimal'), type: 'select', required: true, options: [{ value: '', label: '—' }].concat(activeAnimals(a.type === 'breeding' ? ['cow', 'calf'] : null).map(c => ({ value: c.id, label: c.name }))) }];
-      if (a.type === 'sickness') fields.push({ key: 'what', label: t('chat_fWhatWrong'), type: 'text', required: true });
-      if (v.animalId && !animalById(v.animalId)) v.animalId = '';
+      keepAnimal('animalId'); keepAnimal('bullId');
+      if (v.method !== 'ai') v.method = 'natural';
+      fields = [
+        { key: 'animalId', label: t('chat_fAnimal'), type: 'select', required: true, options: animalOptions(['cow', 'calf']) },
+        { key: 'method', label: t('how'), type: 'seg', options: [{ value: 'natural', label: t('method_natural') }, { value: 'ai', label: t('method_ai') }] },
+        { key: 'bullId', label: t('whichBull'), type: 'select', show: x => x.method === 'natural', options: animalOptions(['bull'], t('notKnown')) }];
       break;
     case 'vet':
+      keepAnimal('animalId');
+      if (!v.kind) v.kind = 'visit';
       fields = [
         { key: 'kind', label: t('chat_fWhat'), type: 'seg', options: ['visit', 'med', 'vaccine'].map(k => ({ value: k, label: t('vet_' + k) })) },
+        { key: 'animalId', label: t('chat_fAnimal'), type: 'select', options: animalOptions(null, t('wholeHerd')) },
         { key: 'what', label: t('chat_fTitle'), type: 'text', required: true },
         { key: 'cost', label: t('chat_fCost'), type: 'money' }, cur];
-      if (!v.kind) v.kind = 'visit';
       break;
     case 'reservation':
     case 'stockCount':
-      fields = [
-        { key: 'item', label: t('chat_fWhat'), type: 'select', options: itemOptions(a.item) },
-        { key: 'qty', label: t('chat_fQty'), type: 'number', required: true, unit: x => unitWord(itemInfo(x.item || 'milk').unit, 2) }];
+      fields = [itemSelect(), { key: 'qty', label: t('chat_fQty'), type: 'number', required: true, unit: x => unitWord(itemInfo(x.item || 'milk').unit, 2) }];
       if (a.type === 'reservation') fields.push(...whoFields, { key: 'date', label: t('chat_fForDay'), type: 'date', required: true });
       break;
     case 'animal':
+      keepAnimal('motherId'); keepAnimal('fatherId');
       fields = [
         { key: 'animalType', label: t('chat_fWhat'), type: 'seg', options: ['cow', 'bull', 'calf'].map(k => ({ value: k, label: t('type_' + k) })) },
         { key: 'name', label: t('name'), type: 'text', required: true },
-        { key: 'tag', label: t('chat_fTag'), type: 'text' }];
+        { key: 'tag', label: t('chat_fTag'), type: 'text' },
+        { key: 'motherId', label: t('mother'), type: 'select', options: animalOptions(['cow'], t('notKnown')) }];
       break;
     case 'flockCount':
       fields = [{ key: 'hens', label: t('chat_fHens'), type: 'number', required: true }, { key: 'roosters', label: t('chat_fRoosters'), type: 'number', required: true }];
@@ -707,7 +806,12 @@ function editChatAction(msgId, i) {
     saveLabel: t('chat_apply'),
     savedMsg: t('chat_changed'),
     deleteMsg: t('chat_removeAsk'),
-    validate: out => (fields.some(f => f.key === 'who') && out.who === '__new' && !(out.newName || '').trim() ? t('fillRequired') : null),
+    noStore: true,   // only the card changes; the farm data waits for "Yes, save"
+    validate: out => {
+      if (fields.some(f => f.key === 'who') && out.who === '__new' && !(out.newName || '').trim()) return t('fillRequired');
+      if (a.type === 'slaughter' && !out.animalId && !(out.name || '').trim()) return t('fillRequired');
+      return null;
+    },
     onSave: out => {
       const na = Object.assign({}, a);
       for (const f of fields) if (f.key !== 'who' && f.key !== 'newName') na[f.key] = out[f.key] === '' ? null : out[f.key];
@@ -716,7 +820,11 @@ function editChatAction(msgId, i) {
         if (out.who === '__new') na.newPerson = (out.newName || '').trim();
         else if (out.who) na.personId = out.who;
       }
-      if (na.animalId === '') na.animalId = null;
+      for (const k of ['animalId', 'bullId', 'motherId', 'fatherId']) if (k in na && !na[k]) delete na[k];
+      if (na.fatherId && !animalById(na.fatherId)) delete na.fatherId;   // no field for it: drop a wrong id
+      if (a.type === 'milking' && !na.session) delete na.session;
+      if (a.type === 'feed') { if (na.kind === 'other') { na.kind = (na.kindOther || '').trim() || 'other'; } delete na.kindOther; }
+      if (!MEAT_PAIRED.includes(na.part)) delete na.side;
       m.actions[i] = na;
       Chat.persist();
     },
@@ -742,8 +850,9 @@ function chatBubble(m) {
   if (m.status === 'waiting') return '<div class="msg bot waiting" role="status" aria-label="' + esc(t('chat_thinking')) + '"><i></i><i></i><i></i></div>';
 
   let html = '';
-  // the card already shows what was understood: show the reply only when there is no card, or with questions
-  const cardSaysIt = (m.actions || []).length > 0 && !(m.unclear || []).length;
+  // the card already shows what was understood: hide the reply only when it adds nothing (P1),
+  // keep it for questions and for extra facts like "you have 18 bottles in stock"
+  const cardSaysIt = (m.actions || []).length > 0 && !replyAddsInfo(m);
   if ((m.text && !cardSaysIt) || m.audio) {
     html += '<div class="msg bot' + (cardSaysIt ? ' audio-only' : '') + '">' + (m.text && !cardSaysIt ? '<p>' + esc(m.text) + '</p>' : '') +
       (m.audio ? '<button class="iconbtn speak" data-act="chat.play" data-id="' + m.id + '" aria-label="' + esc(t('chat_listen')) + '">' + icon('speaker') + '</button>' : '') + '</div>';
@@ -830,9 +939,9 @@ Views.chat = {
         $('.send-btn', form).hidden = !has;
         $('[data-act="chat.rec"]', form).hidden = has;
         const row = $('.chat-sugs', form); if (row) row.hidden = has;
-        fitBar();
         ta.style.height = 'auto';
         ta.style.height = Math.min(ta.scrollHeight, 140) + 'px';
+        fitBar();
       };
       ta.addEventListener('input', sync);
       ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); Chat.sendText(); } });

@@ -37,7 +37,15 @@ Views.milk = {
       : mode === 'week' ? fmtRange(r.from, r.to) : fmtMonth(r.from);
     const isNow = today >= r.from && today <= r.to;
 
-    let html = '<div class="toolbar">' + periodNav(label, 'milk', isNow) +
+    // bottles we have now (milked − sold − used for dairy − corrections): not tied to the date switch below
+    const inStock = stockBottles(), reserved = reservedOf('milk');
+    const stockHtml = '<button type="button" class="card milk-stock" data-act="sale.stock" data-item="milk">' +
+      '<span class="ms-ic">' + icon('bottle') + '</span><span class="ms-main"><small>' + esc(t('inStock')) + '</small>' +
+      '<b>' + fmtNum(inStock, 0) + ' <em>' + esc(tn('bottle', inStock)) + '</em></b>' +
+      '<span class="ms-sub">= ' + fmtNum(round2(Math.max(0, stockLiters())), 1) + ' L' + (reserved > 0 ? ' · ' + esc(t('reservedSummary', { l: fmtNum(reserved, 0) })) : '') + '</span></span>' +
+      '<span class="btn small">' + icon('edit') + '<span>' + esc(t('countStock')) + '</span></span></button>';
+
+    let html = stockHtml + '<div class="toolbar">' + periodNav(label, 'milk', isNow) +
       segHtml('milk.mode', [{ value: 'day', label: t('day') }, { value: 'week', label: t('week') }, { value: 'month', label: t('month') }], mode) + '</div>';
 
     html += '<section class="card milk-hero"><div class="milk-nums"><div><small>' + esc(t('milked')) + '</small><b>' + fmtNum(liters) + ' L</b></div>' +

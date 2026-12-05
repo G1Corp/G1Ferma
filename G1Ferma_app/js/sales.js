@@ -371,7 +371,7 @@ const SaleForms = {
       onSave(v) {
         const want = inf.whole ? Math.round(v.count) : round2(v.countDec || 0);
         // milk is kept in liters, everything else in its own unit
-        const diff = milk ? stockLiters() - want * bottleSize() : itemStock(item) - want;
+        const diff = milk ? stockLiters() - want * bottleSize() : rawStock(item) - want;
         if (Math.abs(diff) > 1e-6) Store.state.stockAdj.push({ id: uid(), date: D.today(), item, amount: round2(diff), note: v.note || '' });
       }
     });

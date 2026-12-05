@@ -5,7 +5,9 @@
 
 function todayMoney(date) {
   const cur = S().cur;
-  return Store.state.ledger.reduce((s, e) => s + (isSale(e) && e.date === date ? conv(saleTotal(e), e.cur, cur) : 0), 0);
+  const st = Store.state;
+  return st.ledger.reduce((s, e) => s + (isSale(e) && e.date === date ? conv(saleTotal(e), e.cur, cur) : 0), 0) +
+    st.meatSales.reduce((s, m) => s + (!m.kept && m.date === date ? conv(meatTotal(m), m.cur, cur) : 0), 0);
 }
 
 function hasChickens() {

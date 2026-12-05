@@ -278,6 +278,8 @@ function productMade(id, from, to) {
   for (const d of Store.state.dairy) if (d.productId === id && inRange(d.date, from, to)) n += d.qty || 0;
   return n;
 }
+// stock before rounding up to 0: a correction must start from this, or an oversold item ends up wrong
+const rawStock = item => (item === 'milk' ? stockLiters() / bottleSize() : item === 'eggs' ? eggsCollected() - soldOf('eggs') - adjOf('eggs') : productMade(item) - soldOf(item) - adjOf(item));
 const productStock = id => Math.max(0, round2(productMade(id) - soldOf(id) - adjOf(id)));
 
 /* ---------- Things we sell: milk, eggs, dairy products ---------- */

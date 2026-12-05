@@ -53,6 +53,8 @@ The middle tab (**Talk / Fol**) is the chat. When no webhook URL is set it runs 
     "cows":     [{ "id": "a1", "name": "Bardha", "tag": "MK123", "type": "cow" }],
     "people":   [{ "id": "p1", "name": "Agim Krasniqi" }],
     "products": [{ "id": "cheese", "name": "Cheese", "unit": "kg" }],
+    "butchers": [{ "id": "b1", "name": "Bull Murgu", "animalId": "a9", "date": "2026-11-17", "liveKg": 302, "meatKg": 180, "kgLeft": 83, "availableParts": { "ribs": ["R"], "minced": [] } }],
+    "stock":    { "milkBottles": 14 },
     "currency": "MKD",
     "bottleSize": 1.5
   }
@@ -66,13 +68,15 @@ In n8n this is `{{$json.body.text}}`, `{{$json.body.context}}`, and so on.
 ```json
 "history": [
   { "role": "user", "text": "milked 14 liters" },
-  { "role": "assistant", "text": "Which cow — Bardha or Lara?" }
+  { "role": "assistant", "text": "Which cow — Bardha or Lara? [waiting for Save: Milk: 14 L]" }
 ],
 "pending": [ { "type": "milking", "date": "2026-12-05", "liters": 14, "animalId": null } ]
 ```
 
-- `history` holds the last 6 turns, oldest first. With it, the AI understands a farmer who answers "Bardha" to its own question.
-- `pending` holds the actions on the card still waiting for Save, or `[]`. With it, the farmer can correct by talking: "no, 12 liters".
+- `history` holds the last 12 turns from the last 12 hours, oldest first. With it, the AI understands a farmer who answers "Bardha" to its own question.
+  - Each assistant turn ends with what its card held and what happened to it: `[saved: …]`, `[waiting for Save: …]`, `[cancelled by the farmer: …]` or `[replaced by a correction: …]`. So the AI knows what was decided.
+  - Cards still waiting from further back are added as a first turn, so they aren't forgotten.
+- `pending` holds the actions of the **newest** card if it's still waiting for Save, or `[]`. With it, the farmer can correct by talking: "no, 12 liters". `replacesPrevious` retires that card.
 `lang` is `sq` or `en` (the app language). `cows` includes bulls and calves, with `type` added, and only active animals.
 
 ### Request B: voice (`multipart/form-data`)
@@ -103,6 +107,9 @@ There is no `text` field. In the Webhook node, turn on **Binary Data** (property
 - **The app is forgiving:** it also accepts `[ {…} ]`, `{ "output": {…} }` (what AI nodes often produce), and `actions`/`unclear` sent as JSON strings. Still, aim for the clean shape.
 - `transcript` matters for voice: it replaces "Voice message" in the farmer's bubble so they can see what was heard.
 - `reply` is shown as the bot's message. Keep it short and in the farmer's `lang`.
+  - When there is a card, the app hides a reply that only repeats it.
+  - It keeps a reply that asks something or has a number the card doesn't show, such as "You have 18 bottles in stock."
+- `audio` plays by itself only after a voice message. After a typed one, the 🔊 button plays it.
 
 ### Errors and what the farmer sees
 
@@ -146,11 +153,14 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 - **Buyers:** a `newPerson` is reused if someone with that name already exists, so the same new buyer is never added twice.
 - **Prices:** `price: null` uses the price from Settings or the product. `paid` becomes a payment linked to the sale, like "Paid now" in the forms.
 - **Meat:** the same checks as the meat form (side, parts already taken, kg left).
-- **Stock:** selling more than the app counts in stock is not blocked from the chat.
+- **Stock:** selling more than the app counts in stock is not blocked from the chat. A `stockCount` sets the stock to exactly the number said, even after such a sale.
+- **Milking:** a milking with no `session` is a record for the whole day and is saved without one.
 
-**Action types:** the card shows and lets the farmer edit all 20 types in `prompts/farm-log.schema.json`: milking, eggs, sale, payment, dairy, feed, expense, income, note, slaughter, meatSale, meatKept, sickness, breeding, vet, reservation, stockCount, animal, flockCount, person, product. `apply()` has to handle each of them. Every case in `test-data/farm-log-cases.json` shows correctly on the card.
+**Action types:** the card shows and lets the farmer edit all 21 types in `prompts/farm-log.schema.json`: milking, eggs, sale, payment, dairy, feed, expense, income, note, slaughter, meatSale, meatKept, sickness, breeding, vet, reservation, stockCount, animal, flockCount, person, product. `apply()` handles each of them. Every case in `test-data/farm-log-cases.json` shows correctly on the card.
 
-**Before the save (what the farmer can change):** each line of the card can be tapped to edit it in a small form (amount, buyer, price, date…) or removed. The chat changes only its own copy of the actions, so `apply()` always receives the final list. A buyer typed in there arrives as `newPerson`, and the chat never creates people itself. The chat also stops a second tap on Save while `apply()` is still running.
+**Before the save (what the farmer can change):** each line of the card can be tapped to edit it in a small form, or removed.
+- **Fields:** amount, buyer (or cash for sales), price, date, the animal, the slaughtered animal, the meat part and side, the feed kind and unit, and so on.
+- **Wrong ids:** an animal, butcher, product or buyer id the farm doesn't have is shown in red with "?". It is cleared in the form, so the farmer picks again. The chat changes only its own copy of the actions, so `apply()` always receives the final list. A buyer typed in there arrives as `newPerson`, and the chat never creates people itself. The chat also stops a second tap on Save while `apply()` is still running.
 
 ## Person 5: Supabase and `sync.js`
 
@@ -168,4 +178,6 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 - `ui.js`: forms fold date (when it is today), currency and the optional note under **More details**. A field can opt in or out with `advanced: true | false`.
 - `i18n.js`: all `chat_*` strings plus `nav_chat`. **The Albanian wording needs a check by someone native, ideally the farmer.**
 - `app.css`: a "Chat tab" section at the end.
-- `sw.js`: new files added, `CACHE` → `ferma-1.6.8`.
+- **Milk tab:** "Bottles we have" (stock now, liters, reserved) at the top, with **Count** to correct it. It's the same number as in Sales.
+- **Today:** the money sold today includes meat sales.
+- `sw.js`: new files added, `CACHE` → `ferma-1.7.0`.

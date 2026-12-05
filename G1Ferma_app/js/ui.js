@@ -162,7 +162,7 @@ function confirmDlg(message, okLabel, danger) {
 }
 
 /* ---------- Forms ----------
-   openForm({ title, fields, values, onSave(values), onDelete(), saveLabel, replace, validate(values) })
+   openForm({ title, fields, values, onSave(values), onDelete(), saveLabel, replace, validate(values), noStore })
    field: { key, label, type, required, options, show(vals), hint, unit, render(vals), ... }
    types: text | textarea | number | money | cur | date | select | seg | stepper | toggle | person | info */
 function curLabel(c) { return c === 'EUR' ? '€ Euro' : 'Denar'; }
@@ -342,7 +342,7 @@ function openForm(cfg) {
         confirmDlg(cfg.deleteMsg || t('confirmDelete'), t('delete'), true).then(ok => {
           if (!ok) return;
           cfg.onDelete();
-          Store.save();
+          if (!cfg.noStore) Store.save();
           Sheets.close();
           App.refresh();
           toast(t('deleted'));
@@ -402,7 +402,7 @@ function openForm(cfg) {
       }
       const res = cfg.onSave(out);
       if (res === false) return;
-      Store.save();
+      if (!cfg.noStore) Store.save();   // noStore: the sheet changed only the chat, not farm data
       Sheets.close();
       App.refresh();
       toast(cfg.savedMsg || t('saved'));

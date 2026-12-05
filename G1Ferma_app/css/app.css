@@ -643,3 +643,13 @@ button.msg.me:active { background: var(--pri-d); }
 .see-all { margin-top: 8px; }
 .msg.bot.audio-only { padding: 6px; }
 .msg.bot.audio-only .speak { margin: 0; }
+
+/* Milk tab: bottles in stock now (Person 1) */
+.milk-stock { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; border: 0; }
+.milk-stock .ms-ic { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--c-milk) 14%, transparent); color: var(--c-milk); }
+.milk-stock .ms-ic svg { width: 26px; height: 26px; }
+.milk-stock .ms-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.milk-stock small { color: var(--ink2); font-weight: 600; font-size: 15px; }
+.milk-stock b { font-size: 30px; font-weight: 780; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.milk-stock b em { font-style: normal; font-size: 17px; font-weight: 650; color: var(--ink2); }
+.milk-stock .ms-sub { color: var(--ink2); font-size: 14px; }

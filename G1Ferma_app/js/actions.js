@@ -90,7 +90,8 @@ const FermaActions = (() => {
     milking(a, tx) {
       const an = a.animalId ? animal(a.animalId) : null;
       if (an && an.type !== 'cow') fail('fa_milkingCowOnly');
-      const session = a.session === 'morning' || a.session === 'evening' ? a.session : (new Date().getHours() < 14 ? 'morning' : 'evening');
+      // no session said = a record for the whole day (prompts/farm-log.md): keep it empty, don't guess from the clock
+      const session = a.session === 'morning' || a.session === 'evening' ? a.session : '';
       event(tx, { type: 'milking', date: day(a.date), session, unit: 'L', liters: num(a.liters, 'liters', { positive: true }), animalId: an ? an.id : '' });
     },
 
@@ -128,9 +129,9 @@ const FermaActions = (() => {
       let unit = text(a.unit).toLowerCase().replace(/s$/, '');
       unit = { ton: 't', tonne: 't', kilo: 'kg', kilogram: 'kg' }[unit] || unit;
       tx.add('feed', {
-        id: uid(), date: day(a.date), kind: known ? k : 'other', kindOther: known ? '' : text(a.kind),
+        id: uid(), date: day(a.date), kind: known ? k : 'other', kindOther: known ? '' : (text(a.kindOther) || (k === 'other' ? '' : text(a.kind))),
         qty: num(a.qty, 'qty', { optional: true }) || '', unit: FEED_UNITS.includes(unit) ? unit : 'kg',
-        total: num(a.total, 'total', { positive: true }), cur: cur(a.cur), supplier: text(a.supplier), paid: a.paid !== false, note: ''
+        total: num(a.total, 'total', { optional: true }), cur: cur(a.cur), supplier: text(a.supplier), paid: a.paid !== false, note: ''
       });
     },
 
@@ -190,7 +191,7 @@ const FermaActions = (() => {
       const item = text(a.item) || 'milk';
       if (!isItem(item)) fail('fa_unknownProduct');
       const want = num(a.qty, 'qty', { whole: itemInfo(item).whole });
-      const diff = item === 'milk' ? stockLiters() - want * bottleSize() : itemStock(item) - want;
+      const diff = item === 'milk' ? stockLiters() - want * bottleSize() : rawStock(item) - want;
       if (Math.abs(diff) > 1e-6) tx.add('stockAdj', { id: uid(), date: day(a.date), item, amount: round2(diff), note: text(a.note) });
     },
 
