@@ -1090,6 +1090,123 @@
         ]
       },
       "exampleReply": "How many months should the weekly reservation run?"
+    },
+    {
+      "lang": "en",
+      "text": "Bought 2 bags of grain for 200 denars per bag.",
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask whether the grain was paid for."
+        ]
+      },
+      "exampleReply": "Was the grain paid for?"
+    },
+    {
+      "lang": "en",
+      "text": "Bought and paid for 2 bags of grain at 200 denars per bag.",
+      "expected": {
+        "actions": [
+          {
+            "type": "feed",
+            "kind": "grain",
+            "qty": 2,
+            "unit": "sack",
+            "total": 400,
+            "cur": "MKD",
+            "paid": true,
+            "date": "2026-12-05"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Grain purchase: 2 bags, 400 denars paid."
+    },
+    {
+      "lang": "en",
+      "text": "I bought a cow named Drita for 900 euros.",
+      "expected": {
+        "actions": [
+          {
+            "type": "animal",
+            "animalType": "cow",
+            "name": "Drita",
+            "purchaseCost": 900,
+            "cur": "EUR",
+            "date": "2026-12-05"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Cow purchase: Drita, 900 euros."
+    },
+    {
+      "lang": "en",
+      "text": "I bought a calf named Lule for 400 euros on credit and haven't paid.",
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask for the seller's name."
+        ]
+      },
+      "exampleReply": "Who sold you Lule?"
+    },
+    {
+      "lang": "en",
+      "text": "Bought Lule, a calf, from Agim for 400 euros on credit.",
+      "expected": {
+        "actions": [
+          {
+            "type": "animal",
+            "animalType": "calf",
+            "name": "Lule",
+            "purchaseDue": 400,
+            "cur": "EUR",
+            "personId": "p1",
+            "date": "2026-12-05"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Calf purchase: Lule. Owed to Agim: 400 euros."
+    },
+    {
+      "lang": "en",
+      "text": "Bought a cow named Drita from Bekim for 900 euros. Paid 300 and still owe 600.",
+      "expected": {
+        "actions": [
+          {
+            "type": "animal",
+            "animalType": "cow",
+            "name": "Drita",
+            "purchaseCost": 300,
+            "purchaseDue": 600,
+            "cur": "EUR",
+            "newPerson": "Bekim",
+            "date": "2026-12-05"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Cow purchase: Drita. Paid 300 euros, owe Bekim 600 euros."
+    },
+    {
+      "lang": "en",
+      "text": "I paid Agim 100 euros toward the calf.",
+      "expected": {
+        "actions": [
+          {
+            "type": "payment",
+            "personId": "p1",
+            "amount": 100,
+            "cur": "EUR",
+            "dir": "out",
+            "date": "2026-12-05"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Payment to Agim: 100 euros."
     }
   ]
 }

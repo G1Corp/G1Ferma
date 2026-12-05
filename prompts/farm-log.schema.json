@@ -343,7 +343,6 @@
               "unit",
               "total",
               "cur",
-              "supplier",
               "paid"
             ],
             "additionalProperties": false
@@ -1518,6 +1517,28 @@
               "motherId": {
                 "type": "string",
                 "minLength": 1
+              },
+              "purchaseCost": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "cur": {
+                "enum": [
+                  "MKD",
+                  "EUR"
+                ]
+              },
+              "purchaseDue": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "personId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "newPerson": {
+                "type": "string",
+                "minLength": 1
               }
             },
             "required": [
@@ -1526,7 +1547,30 @@
               "animalType",
               "name"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "purchaseDue"
+                  ]
+                },
+                "then": {
+                  "oneOf": [
+                    {
+                      "required": [
+                        "personId"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "newPerson"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
           },
           {
             "type": "object",

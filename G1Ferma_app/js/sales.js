@@ -30,7 +30,14 @@ function saleRow(e, showWho) {
     '<span class="row-end">' + esc(fmtMoney(saleTotal(e), e.cur)) + '</span>' + icon('chev', 'row-chev') + '</button>';
 }
 const ledgerRow = e => (isSale(e) ? saleRow(e, true) : payRow(e, true));
-const ledgerRowPerson = e => (isSale(e) ? saleRow(e, false) : payRow(e, false));
+function ledgerRowPerson(e) {
+  if (e.type === 'purchaseDebt') {
+    return '<div class="row"><span class="row-ic">' + icon('wallet') + '</span>' +
+      '<span class="row-main"><b>' + esc(e.title) + '</b><small>' + esc(fmtDate(e.date, 'short')) + '</small></span>' +
+      '<span class="row-end">' + esc(t('chat_purchaseCredit', { a: fmtMoney(e.amount, e.cur) })) + '</span></div>';
+  }
+  return isSale(e) ? saleRow(e, false) : payRow(e, false);
+}
 
 /* When a reservation is due, in words: "Today", "Tomorrow", "in 3 days", "2 days late" */
 function resWhen(r) {
