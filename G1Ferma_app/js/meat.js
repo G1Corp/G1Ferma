@@ -1,16 +1,123 @@
 'use strict';
-/* Meat tab: an animal slaughtered for meat, divided into parts, who took which part, kg and price per kg. */
+/* Meat tab: an animal slaughtered for meat, divided into parts, who took which part, kg and price per kg.
+
+   Every part is a real piece of the animal, so it can only be taken once (sold or kept):
+   - whole → half (left/right) → front or hind quarter → cuts (leg, loin… on the same side).
+     A piece cannot be taken when it is already taken, when a bigger piece that holds it is taken
+     (whole bull sold → no leg), or when a piece inside it is taken (left leg sold → no left half).
+   - Minced, mixed, bones and "other" are not one piece: they are only limited by the kg left.
+   - All parts together can never be more than the meat weight. */
+
+/* Words of the meat tab that i18n.js does not have yet: [English, Shqip] */
+Object.assign(L, {
+  side_L: ['left', 'majtas'],
+  side_R: ['right', 'djathtas'],
+  side_both: ['both', 'të dyja'],
+  whichSide: ['Which one?', 'Cila?'],
+  meatWeHave: ['Meat we have', 'Mishi që kemi'],
+  meatFromAnimals: ['Where the meat comes from', 'Nga vjen mishi'],
+  slaughteredAnimals: ['Slaughtered animals', 'Kafshët e therura'],
+  noMeatLeft: ['All the meat is sold or kept. Nothing is left.', 'I gjithë mishi është shitur ose mbajtur. Nuk ka mbetur gjë.'],
+  meatWeightMissing: ['meat weight not written', 'pesha e mishit nuk është shënuar'],
+  notSoldYet: ['Not sold yet', 'Ende pa shitur'],
+  allTaken: ['Everything from this animal is already sold or kept.', 'Gjithçka nga kjo kafshë është shitur ose mbajtur tashmë.'],
+  partTaken: ['Not possible: {p} was already taken ({who}, {date}).', 'Nuk mundet: {p} është marrë tashmë ({who}, {date}).'],
+  notEnoughMeat: ['Only {kg} kg of meat is left from this animal.', 'Nga kjo kafshë kanë mbetur vetëm {kg} kg mish.'],
+  meatBelowTaken: ['The parts written add up to {kg} kg, so the meat weight cannot be less.', 'Pjesët e shënuara bëjnë {kg} kg, prandaj pesha e mishit nuk mund të jetë më e vogël.'],
+  freeNow: ['Still free: {list}', 'Ende të lira: {list}'],
+  kgLeftShort: ['{kg} kg left', 'mbeten {kg} kg']
+});
 
 const MEAT_PARTS = ['whole', 'half', 'frontQuarter', 'hindQuarter', 'leg', 'shoulder', 'ribs', 'neck', 'loin', 'fillet', 'brisket', 'flank', 'minced', 'mixed', 'offal', 'head', 'bones', 'other'];
+const MEAT_PAIRED = ['half', 'frontQuarter', 'hindQuarter', 'leg', 'shoulder', 'ribs', 'loin', 'fillet', 'flank'];  // one left, one right
+const MEAT_LOOSE = ['minced', 'mixed', 'bones', 'other'];                                                       // only limited by kg
+const MEAT_PARENT = { half: 'whole', head: 'whole', offal: 'whole', frontQuarter: 'half', hindQuarter: 'half', shoulder: 'frontQuarter', ribs: 'frontQuarter', leg: 'hindQuarter', loin: 'hindQuarter', fillet: 'hindQuarter', flank: 'hindQuarter' };
+const MEAT_EPS = 0.01;
 
+/* A piece is 'whole', 'neck', 'leg:L', 'half:R', or a loose part name like 'minced' */
+function meatPieces(part, side) {
+  if (!MEAT_PAIRED.includes(part)) return [part];
+  return side === 'both' ? [part + ':L', part + ':R'] : [part + ':' + (side === 'R' ? 'R' : 'L')];
+}
+function meatParents(piece) {
+  const [part, side] = piece.split(':');
+  if (part === 'whole') return [];
+  if (MEAT_LOOSE.includes(part)) return ['whole'];
+  if (part === 'neck' || part === 'brisket') return ['frontQuarter:L', 'frontQuarter:R'];  // these run across both sides
+  const p = MEAT_PARENT[part];
+  return [MEAT_PAIRED.includes(p) ? p + ':' + side : p];
+}
+function meatAncestors(piece) {
+  const out = new Set();
+  const walk = x => meatParents(x).forEach(p => { if (!out.has(p)) { out.add(p); walk(p); } });
+  walk(piece);
+  return out;
+}
+function meatPiecesClash(a, b) {
+  if (a === b) return !MEAT_LOOSE.includes(a);  // two minced-meat sales are fine, two left legs are not
+  return meatAncestors(a).has(b) || meatAncestors(b).has(a);
+}
+function meatClash(pieces, taken) {
+  for (const p of pieces) for (const x of taken) if (meatPiecesClash(p, x.piece)) return x;
+  return null;
+}
+/* Sales written before parts had a side: give each the first side that is still free */
+function meatGuessSide(part, taken) {
+  return ['L', 'R'].find(sd => !meatClash(meatPieces(part, sd), taken)) || 'L';
+}
+/* Every piece already taken from an animal: [{ piece, sale }]; exceptId leaves out the sale being edited */
+function meatTaken(butcherId, exceptId) {
+  const sales = Store.state.meatSales.filter(s => s.butcherId === butcherId && s.id !== exceptId);
+  const taken = [];
+  const add = (s, side) => meatPieces(s.part || 'other', side).forEach(piece => taken.push({ piece, sale: s }));
+  sales.filter(s => !MEAT_PAIRED.includes(s.part) || s.side).forEach(s => add(s, s.side));
+  sales.filter(s => MEAT_PAIRED.includes(s.part) && !s.side)
+    .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0))
+    .forEach(s => add(s, meatGuessSide(s.part, taken)));
+  return taken;
+}
+
+/* kg of meat a sale takes; a whole animal sold by full weight counts as its meat weight */
+function meatKgOf(s, b) {
+  const y = b.liveKg > 0 && b.meatKg > 0 ? b.meatKg / b.liveKg : null;
+  return s.basis === 'live' && y ? (s.kg || 0) * y : (s.kg || 0);
+}
+function meatUsedKg(b, exceptId) {
+  return Store.state.meatSales.reduce((sum, s) => sum + (s.butcherId === b.id && s.id !== exceptId ? meatKgOf(s, b) : 0), 0);
+}
+const meatKgLeft = (b, exceptId) => (b.meatKg > 0 ? Math.max(0, b.meatKg - meatUsedKg(b, exceptId)) : null);  // null: weight not written
+
+/* Biggest pieces still free, e.g. after the left leg is sold: right half, left front quarter, left loin… */
+function meatPiecesLeft(b, taken) {
+  taken = taken || meatTaken(b.id);
+  const left = meatKgLeft(b);
+  if (left != null && left < MEAT_EPS) return [];
+  const all = [];
+  MEAT_PARTS.filter(p => !MEAT_LOOSE.includes(p)).forEach(p => (MEAT_PAIRED.includes(p) ? all.push(p + ':L', p + ':R') : all.push(p)));
+  const free = new Set(all.filter(p => !meatClash([p], taken)));
+  const top = all.filter(p => free.has(p) && !meatParents(p).some(x => free.has(x)));
+  const out = [];
+  for (const piece of top) {
+    const [part, side] = piece.split(':');
+    if (side === 'R' && top.includes(part + ':L')) continue;
+    out.push({ part, side: side === 'L' && top.includes(part + ':R') ? 'both' : (side || '') });
+  }
+  return out;
+}
+
+function meatPieceName(part, side, partOther) {
+  const n = part === 'other' && partOther ? partOther : t('part_' + (part || 'other'));
+  return side ? n + ' (' + t('side_' + side) + ')' : n;
+}
 function partName(s) {
-  return s.part === 'other' && s.partOther ? s.partOther : t('part_' + (s.part || 'other'));
+  return meatPieceName(s.part || 'other', MEAT_PAIRED.includes(s.part) ? s.side || '' : '', s.partOther);
 }
 function meatBuyer(s) {
   if (s.kept) return t('keptForUs');
   const p = personById(s.personId);
   return p ? p.name : t('cashSale');
 }
+const meatListNames = pieces => pieces.map(x => meatPieceName(x.part, x.side)).join(', ');
 
 Views.meat = {
   title: arg => (arg && byId('butchers', arg) ? butcherName(byId('butchers', arg)) : t('nav_meat')),
@@ -20,7 +127,8 @@ Views.meat = {
     const list = Store.state.butchers.slice().sort((a, b) => (a.date < b.date ? 1 : -1));
     let html = '<div class="btn-row"><button class="btn grow" data-act="meat.calc">' + icon('calc') + '<span>' + esc(t('priceCalculator')) + '</span></button></div>';
     if (!list.length) { el.innerHTML = html + emptyState('meat', t('noButchers'), t('addButcher'), 'meat.add'); return; }
-    html += '<section class="card"><div class="rows">' + list.map(b => {
+    html += this.stock(list);
+    html += '<section class="card"><h3 class="card-title">' + esc(t('slaughteredAnimals')) + '</h3><div class="rows">' + list.map(b => {
       const s = butcherStats(b);
       const sub = [fmtDate(b.date, 'short')];
       if (s.meat) sub.push(t('soldOf', { a: fmtNum(s.soldKg + s.keptKg, 1), b: fmtNum(s.meat, 1) }));
@@ -29,6 +137,21 @@ Views.meat = {
         '<span class="row-end">' + esc(fmtMoney(s.income)) + '</span>' + icon('chev', 'row-chev') + '</button>';
     }).join('') + '</div></section>';
     el.innerHTML = html;
+  },
+
+  /* How much meat the farm has now, and from which animal each part comes */
+  stock(list) {
+    const rows = list.map(b => ({ b, kg: meatKgLeft(b), pieces: meatPiecesLeft(b) }))
+      .filter(x => (x.kg == null ? x.pieces.length > 0 : x.kg >= MEAT_EPS));
+    const total = rows.reduce((sum, x) => sum + (x.kg || 0), 0);
+    let html = '<section class="card"><div class="card-head"><h3 class="card-title">' + icon('meat') + esc(t('meatWeHave')) + '</h3><b>' + fmtNum(total, 1) + ' kg</b></div>';
+    if (!rows.length) return html + '<p class="muted pad">' + esc(t('noMeatLeft')) + '</p></section>';
+    html += '<small class="muted">' + esc(t('meatFromAnimals')) + '</small><div class="rows">' + rows.map(x =>
+      '<button class="row" data-act="go" data-to="meat/' + x.b.id + '"><span class="avatar" style="--c:var(--c-bull)">' + icon('meat') + '</span>' +
+      '<span class="row-main"><b>' + esc(butcherName(x.b)) + '</b><small>' + esc(fmtDate(x.b.date, 'short') + (x.kg == null ? ' · ' + t('meatWeightMissing') : '')) + '</small>' +
+      (x.pieces.length ? '<small>' + esc(t('notSoldYet') + ': ' + meatListNames(x.pieces)) + '</small>' : '') + '</span>' +
+      '<span class="row-end">' + (x.kg == null ? '—' : esc(fmtNum(x.kg, 1) + ' kg')) + '</span>' + icon('chev', 'row-chev') + '</button>').join('') + '</div></section>';
+    return html;
   },
 
   detail(el, id) {
@@ -52,6 +175,10 @@ Views.meat = {
         '<span><i class="m-kept"></i>' + esc(t('kept')) + ' <b>' + fmtNum(s.keptKg, 1) + ' kg</b></span>' +
         '<span><i class="m-left"></i>' + esc(t('remaining')) + ' <b>' + fmtNum(s.remainKg, 1) + ' kg</b></span></div></section>';
     }
+
+    const left = meatPiecesLeft(b);
+    html += '<section class="card"><h3 class="card-title">' + esc(t('notSoldYet')) + '</h3><p class="pad">' +
+      esc(left.length ? meatListNames(left) : t('allTaken')) + '</p></section>';
 
     html += '<section class="card"><h3 class="card-title">' + icon('coin') + esc(t('money')) + '</h3><dl class="facts">' +
       '<div><dt>' + esc(t('incomeFromMeat')) + '</dt><dd><b>' + esc(fmtMoney(s.income)) + '</b></dd></div>' +
@@ -98,6 +225,10 @@ const MeatForms = {
       validate(v) {
         if (!v.animalId && !v.name) return t('fillRequired');
         if (v.liveKg && v.meatKg && v.meatKg > v.liveKg) return t('meatMoreThanLive');
+        if (existing && v.meatKg > 0) {
+          const used = meatUsedKg(Object.assign({}, existing, { liveKg: v.liveKg, meatKg: v.meatKg }));
+          if (used > v.meatKg + MEAT_EPS) return t('meatBelowTaken', { kg: fmtNum(used, 1) });
+        }
         return null;
       },
       onSave(v) {
@@ -127,15 +258,37 @@ const MeatForms = {
     const b = byId('butchers', existing ? existing.butcherId : init.butcherId);
     if (!b) return;
     const canBasis = b.liveKg > 0 && b.meatKg > 0;
+    const taken = meatTaken(b.id, existing && existing.id);
+    const kgLeft = meatKgLeft(b, existing && existing.id);
+    const sidesFree = part => (MEAT_PAIRED.includes(part) ? ['L', 'R'] : ['']).filter(sd => !meatClash(meatPieces(part, sd), taken));
+    // only parts that can still be taken (and the one being edited)
+    const parts = MEAT_PARTS.filter(p => (existing && existing.part === p) ||
+      (sidesFree(p).length > 0 && (kgLeft == null || kgLeft >= MEAT_EPS)));
+    if (!parts.length) { toast(t('allTaken')); return; }
+
+    const firstPart = parts.includes('leg') ? 'leg' : parts[0];
     const base = existing ? Object.assign({}, existing, { personId: existing.kept ? '__kept' : (existing.personId || '') })
-      : { part: 'leg', partOther: '', personId: '', date: D.today(), kg: '', basis: 'meat', pricePerKg: '', cur: S().cur, paid: 'none', note: '' };
+      : { part: firstPart, partOther: '', personId: '', date: D.today(), kg: '', basis: 'meat', pricePerKg: '', cur: S().cur, paid: 'none', note: '' };
+    if (!base.side) base.side = MEAT_PAIRED.includes(base.part) ? (existing ? meatGuessSide(base.part, taken) : sidesFree(base.part)[0] || 'L') : 'L';
     const isKept = v => v.personId === '__kept';
+    const freeInfo = v => {
+      const bits = [];
+      if (MEAT_PAIRED.includes(v.part)) {
+        const free = sidesFree(v.part);
+        bits.push(t('freeNow', { list: free.length ? free.map(sd => t('side_' + sd)).join(', ') : '—' }));
+      }
+      if (kgLeft != null) bits.push(t('kgLeftShort', { kg: fmtNum(kgLeft, 1) }));
+      return bits.length ? '<span class="pill-info">' + icon('info') + esc(bits.join(' · ')) + '</span>' : '';
+    };
+    const cap = x => x.charAt(0).toUpperCase() + x.slice(1);
     openForm({
       title: t(existing ? 'editPart' : 'addPart'),
       values: base,
       fields: [
-        { key: 'part', label: t('whichPart'), type: 'select', options: MEAT_PARTS.map(p => ({ value: p, label: t('part_' + p) })) },
+        { key: 'part', label: t('whichPart'), type: 'select', options: parts.map(p => ({ value: p, label: t('part_' + p) })) },
         { key: 'partOther', label: t('partNameLabel'), type: 'text', show: v => v.part === 'other' },
+        { key: 'side', label: t('whichSide'), type: 'seg', show: v => MEAT_PAIRED.includes(v.part), options: ['L', 'R', 'both'].map(sd => ({ value: sd, label: cap(t('side_' + sd)) })) },
+        { key: 'free_info', type: 'info', render: freeInfo },
         canBasis && { key: 'basis', label: t('soldBy'), type: 'seg', show: v => v.part === 'whole', options: [{ value: 'live', label: t('byLive') + ' (' + fmtNum(b.liveKg, 1) + ' kg)' }, { value: 'meat', label: t('byMeat') + ' (' + fmtNum(b.meatKg, 1) + ' kg)' }] },
         { key: 'personId', label: t('whoTookIt'), type: 'person', allowCash: true, allowKept: true },
         { key: 'date', label: t('date'), type: 'date', required: true },
@@ -147,17 +300,31 @@ const MeatForms = {
         { key: 'note', label: t('noteOptional'), type: 'textarea' }
       ],
       onChange(v, key, api) {
+        if (key === 'part' && MEAT_PAIRED.includes(v.part)) api.set('side', sidesFree(v.part)[0] || 'L');
         if (!canBasis) return;
         const dec = n => String(n).replace('.', numLocale() === 'de-DE' ? ',' : '.');
         if (key === 'part' && v.part === 'whole') { api.set('basis', 'live'); api.set('kg', dec(b.liveKg)); }
         if (key === 'basis' && v.part === 'whole') api.set('kg', dec(v.basis === 'live' ? b.liveKg : b.meatKg));
       },
-      validate: v => (!isKept(v) && !(v.pricePerKg > 0) ? t('enterPrice') : null),
+      validate(v) {
+        if (!isKept(v) && !(v.pricePerKg > 0)) return t('enterPrice');
+        const x = meatClash(meatPieces(v.part, v.side), taken);
+        if (x) {
+          const [p, sd] = x.piece.split(':');
+          return t('partTaken', { p: meatPieceName(p, sd || '', x.sale.partOther), who: meatBuyer(x.sale), date: fmtDate(x.sale.date, 'short') });
+        }
+        if (kgLeft != null) {
+          const kg = meatKgOf({ kg: v.kg, basis: v.part === 'whole' && canBasis ? (v.basis || 'meat') : 'meat' }, b);
+          if (kg > kgLeft + MEAT_EPS) return t('notEnoughMeat', { kg: fmtNum(kgLeft, 1) });
+        }
+        return null;
+      },
       onSave(v) {
         const s = existing || { id: uid(), butcherId: b.id };
         s.kept = isKept(v);
         s.personId = s.kept ? null : (v.personId || null);
         s.part = v.part; s.partOther = v.partOther || ''; s.date = v.date; s.kg = v.kg;
+        s.side = MEAT_PAIRED.includes(v.part) ? v.side || 'L' : '';
         s.basis = v.part === 'whole' && canBasis ? (v.basis || 'meat') : 'meat';
         s.pricePerKg = s.kept ? 0 : (v.pricePerKg || 0); s.cur = v.cur; s.note = v.note || '';
         if (!existing) {
