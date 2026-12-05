@@ -280,6 +280,13 @@ const Chat = {
     const num = re => { const m = s.match(re); return m ? parseNum(m[1]) : null; };
     const actions = [];
 
+    // Mock mode cannot schedule sales or reservations. A quantity in a
+    // scheduling request must never become a production record.
+    if (/\b(?:reserv\w*|tomorrow|weekly|every\s+(?:week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|next\s+(?:week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|nesër|neser|rezerv\w*|çdo javë|cdo jave)\b/iu.test(s)) {
+      const question = t('chat_mockReservation');
+      return normalizeAnswer({ transcript: text, reply: question, actions: [], unclear: [], _mock: true });
+    }
+
     const liters = num(/(\d+(?:[.,]\d+)?)\s*(?:l\b|lit|litra|litër)/);
     if (liters != null) {
       actions.push({ type: 'milking', date, session: /evening|mbrëmje|darkë|darke/.test(s) ? 'evening' : /morning|mëngjes|mengjes/.test(s) ? 'morning' : null, liters, animalId: null });

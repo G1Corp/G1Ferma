@@ -705,6 +705,8 @@ const L = {
   sug_pay: ['{who} paid {m}', '{who} pagoi {m}'],
   sug_dairy: ['Made {q} {what}', 'Bëra {q} {what}'],
   chat_mockReply: ['(test) I understood {n} thing(s). Check and save.', '(provë) Kuptova {n} gjë(ra). Kontrollo dhe ruaj.'],
+  chat_mockReservation: ['Connect the live workflow in Talk settings to schedule reservations.',
+    'Lidhe rrjedhën e punës te cilësimet e bisedës për të planifikuar rezervime.'],
   chat_mockUnclear: ['(test) The test helper only knows liters, eggs, "sold … to …" and "paid …".', '(provë) Ndihmësi i provës njeh vetëm litra, vezë, "shita … te …" dhe "pagoi …".']
 };
 
