@@ -550,7 +550,7 @@ body.chat-on #toast { bottom: calc(var(--tabs-h) + var(--safe-b) + var(--chatbar
 @media (min-width: 900px) {
   body.chat-on #view { padding-bottom: calc(var(--chatbar-h) + 32px); }
   .chat-bar { left: 250px; bottom: 0; padding: 12px 32px; }
-  .chat-bar .inp { max-width: 980px; }
+  .chat-input-row, .chat-sugs { max-width: 1044px; }
   body.chat-on #toast { bottom: calc(var(--chatbar-h) + 24px); }
 }
 
@@ -601,11 +601,12 @@ body.chat-on #toast { bottom: calc(var(--tabs-h) + var(--safe-b) + var(--chatbar
 /* ---------- Chat suggestions ---------- */
 .chat-sug-title { margin-top: 8px; font-weight: 650; color: var(--ink2) !important; }
 .chat-examples .chip { justify-content: flex-start; text-align: left; padding: 10px 16px; }
-.chat-bar { flex-wrap: wrap; }
-.chat-sugs { flex-basis: 100%; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px 2px; }
+.chat-bar:not(.recording) { flex-direction: column; align-items: stretch; gap: 8px; }
+.chat-input-row { display: flex; align-items: flex-end; gap: 10px; width: 100%; }
+.chat-sugs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px 2px; }
 .chat-sugs::-webkit-scrollbar { display: none; }
 .chat-sugs .chip { flex: none; color: var(--ink); background: var(--card); border-color: var(--line); font-size: 15px; }
-@media (min-width: 900px) { .chat-sugs { margin: 0 -32px; padding: 0 32px 2px; } }
+@media (min-width: 900px) { .chat-sugs { margin: 0; padding: 0 0 2px; } }
 
 /* phones: on the Talk screen the middle tab is the mic, so the composer's own mic is not needed */
 @media (max-width: 899px) {
@@ -623,9 +624,22 @@ button.msg.me:active { background: var(--pri-d); }
 .act-line:active { background: #f1efe7; }
 .act-txt { flex: 1; }
 .act-edit { width: 20px; height: 20px; color: var(--ink3); }
-.act-hint { font-size: 14px; color: var(--ink3); margin-top: -4px; }
 .confirm-card.replaced { border-left-color: var(--line); opacity: .55; }
 .confirm-card.replaced li { text-decoration: line-through; }
 .chat-day { display: flex; justify-content: center; margin: 6px 0 2px; }
 .chat-day span { font-size: 13px; font-weight: 650; color: var(--ink2); background: #ecebe6; padding: 3px 12px; border-radius: 999px; }
 @media (min-width: 900px) { .act-line:hover { background: #f7f5ee; } }
+
+/* ---------- Add sheet: first a few choices, swipe up for all (ui.js openChooser peek) ---------- */
+.chooser.peek .choice.extra { display: none; }
+.chooser.opened .choice.extra { animation: choice-in .22s ease-out both; }
+@keyframes choice-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.chooser-more { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; padding: 10px 0 4px; color: var(--ink2); font-weight: 650; font-size: 15px; }
+.chooser-more .grip { width: 44px; height: 5px; border-radius: 3px; background: #cfcbbd; }
+.chooser.opened .chooser-more { display: none; }
+
+/* ---------- Calendar filter button, Sales "See all" ---------- */
+.filter-btn.on { background: var(--pri-soft); border-color: transparent; color: var(--pri-d); }
+.see-all { margin-top: 8px; }
+.msg.bot.audio-only { padding: 6px; }
+.msg.bot.audio-only .speak { margin: 0; }

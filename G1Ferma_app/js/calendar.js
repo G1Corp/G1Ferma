@@ -17,7 +17,7 @@ const EV_META = {
 const CAL_FILTERS = ['milking', 'eggs', 'dairy', 'sickness', 'breeding', 'vet', 'feed', 'reserve', 'note'];
 // what opens when an entry is tapped (entries that are not calendar events live in other lists)
 const EV_ACT = { feed: 'feed.edit', reserve: 'res.edit', dairy: 'dairy.edit' };
-const Cal = { sel: D.today() };
+const Cal = { sel: D.today(), filters: false };   // filters: the kind chips are shown
 
 function animalName(id) {
   const a = animalById(id);
@@ -214,8 +214,10 @@ Views.calendar = {
     const f = S().calFilters;
 
     let html = '<div class="toolbar">' + periodNav(label, 'cal', isNow) +
-      segHtml('cal.mode', [{ value: 'month', label: t('month') }, { value: 'week', label: t('week') }], mode) + '</div>';
-    html += '<div class="chips">' + CAL_FILTERS.map(k =>
+      segHtml('cal.mode', [{ value: 'month', label: t('month') }, { value: 'week', label: t('week') }], mode);
+    const hidden = CAL_FILTERS.filter(k => !f[k]).length;
+    html += '<button class="btn small filter-btn' + (Cal.filters ? ' on' : '') + '" data-act="cal.filters" aria-expanded="' + Cal.filters + '">' + icon('settings') + '<span>' + esc(t('filter')) + (hidden ? ' · ' + esc(t('hiddenN', { n: hidden })) : '') + '</span></button></div>';
+    if (Cal.filters) html += '<div class="chips">' + CAL_FILTERS.map(k =>
       '<button class="chip' + (f[k] ? ' on' : '') + '" data-act="cal.filter" data-k="' + k + '" aria-pressed="' + !!f[k] + '" style="--c:' + EV_META[k].color + '"><i></i>' + esc(t('f_' + k)) + '</button>').join('') + '</div>';
 
     if (mode === 'month') {
@@ -260,6 +262,7 @@ Actions['cal.prev'] = () => { Cal.sel = S().calMode === 'week' ? D.add(Cal.sel, 
 Actions['cal.next'] = () => { Cal.sel = S().calMode === 'week' ? D.add(Cal.sel, 7) : D.addMonths(Cal.sel, 1); App.refresh(); };
 Actions['cal.now'] = () => { Cal.sel = D.today(); App.refresh(); };
 Actions['cal.mode'] = d => { S().calMode = d.v; Store.save(); App.refresh(); };
+Actions['cal.filters'] = () => { Cal.filters = !Cal.filters; App.refresh(); };
 Actions['cal.filter'] = d => { S().calFilters[d.k] = !S().calFilters[d.k]; Store.save(); App.refresh(); };
 Actions['cal.pick'] = d => { Cal.sel = d.d; App.refresh(); };
 Actions['cal.add'] = d => EvForms.choose({ date: d.d || Cal.sel });
@@ -286,7 +289,7 @@ const EvForms = {
       mk('feed', 'add_feed_sub', () => FeedForm.open({ date: init.date, replace: true })),
       mk('reserve', 'add_reserve_sub', () => ResForm.open({ date: init.date, replace: true })),
       mk('note', 'add_note_sub')
-    ]);
+    ], { peek: 2 });
   },
 
   open(type, init, replace) {

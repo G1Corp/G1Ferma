@@ -572,8 +572,10 @@ function chatBubble(m) {
   if (m.status === 'waiting') return '<div class="msg bot waiting" role="status" aria-label="' + esc(t('chat_thinking')) + '"><i></i><i></i><i></i></div>';
 
   let html = '';
-  if (m.text || m.audio) {
-    html += '<div class="msg bot">' + (m.text ? '<p>' + esc(m.text) + '</p>' : '') +
+  // the card already shows what was understood: show the reply only when there is no card, or with questions
+  const cardSaysIt = (m.actions || []).length > 0 && !(m.unclear || []).length;
+  if ((m.text && !cardSaysIt) || m.audio) {
+    html += '<div class="msg bot' + (cardSaysIt ? ' audio-only' : '') + '">' + (m.text && !cardSaysIt ? '<p>' + esc(m.text) + '</p>' : '') +
       (m.audio ? '<button class="iconbtn speak" data-act="chat.play" data-id="' + m.id + '" aria-label="' + esc(t('chat_listen')) + '">' + icon('speaker') + '</button>' : '') + '</div>';
   }
 
@@ -589,7 +591,7 @@ function chatBubble(m) {
         return '<li' + (d.warn ? ' class="warn"' : '') + '>' + (editable
           ? '<button type="button" class="act-line" data-act="chat.edit" data-id="' + m.id + '" data-i="' + i + '" aria-label="' + esc(t('edit') + ': ' + d.text) + '">' + inner + icon('edit', 'act-edit') + '</button>'
           : inner) + '</li>';
-      }).join('') + '</ul>' + (editable ? '<p class="act-hint">' + esc(t('chat_editHint')) + '</p>' : '');
+      }).join('') + '</ul>';
     }
     if (unclear.length) html += '<div class="unclear">' + icon('info') + '<div><b>' + esc(t('chat_unclearTitle')) + '</b>' + unclear.map(u => '<p>' + esc(u) + '</p>').join('') + '</div></div>';
     if (m.status === 'pending') {
@@ -642,9 +644,10 @@ Views.chat = {
     } else {
       const has = !!Chat.draft.trim(), dis = Chat.busy ? ' disabled' : '';
       const row = Chat.msgs.length && !has && !Chat.busy ? '<div class="chat-sugs">' + sugs.map(sugBtn).join('') + '</div>' : '';
-      html += '<form class="chat-bar" id="chat-form">' + row + '<textarea id="chat-input" class="inp" rows="1" placeholder="' + esc(t('chat_placeholder')) + '"' + dis + '>' + esc(Chat.draft) + '</textarea>' +
+      // two rows: suggestions on top, the text box and buttons below (never side by side)
+      html += '<form class="chat-bar" id="chat-form">' + row + '<div class="chat-input-row"><textarea id="chat-input" class="inp" rows="1" placeholder="' + esc(t('chat_placeholder')) + '"' + dis + '>' + esc(Chat.draft) + '</textarea>' +
         '<button type="submit" class="mic-btn send-btn" aria-label="' + esc(t('chat_send')) + '"' + (has ? '' : ' hidden') + dis + '>' + icon('send') + '</button>' +
-        '<button type="button" class="mic-btn" data-act="chat.rec" aria-label="' + esc(t('chat_speak')) + '"' + (has ? ' hidden' : '') + dis + '>' + icon('mic') + '</button></form>';
+        '<button type="button" class="mic-btn" data-act="chat.rec" aria-label="' + esc(t('chat_speak')) + '"' + (has ? ' hidden' : '') + dis + '>' + icon('mic') + '</button></div></form>';
     }
     html += '</div>';
     el.innerHTML = html;

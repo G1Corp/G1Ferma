@@ -56,11 +56,17 @@ function reservedSummary(list) {
     return qtyText(by[item], inf.unit) + (inf.kind === 'dairy' ? ' ' + inf.name.toLowerCase() : '');
   }).join(' · ');
 }
+const SALES_SHORT = { res: 3, recent: 5 };       // the main Sales page shows only this many…
+const SalesMore = { res: false, recent: false };  // …until "See all" is tapped
+function seeAllBtn(key, n) { return '<button class="btn small see-all" data-act="sales.more" data-k="' + key + '">' + esc(t('seeAllN', { n })) + '</button>'; }
+
 function reservationsCard(pid, item) {
-  const list = openReservations(pid).filter(r => !item || r.item === item);
+  const all = openReservations(pid).filter(r => !item || r.item === item);
+  const cut = !pid && !item && !SalesMore.res && all.length > SALES_SHORT.res;
+  const list = cut ? all.slice(0, SALES_SHORT.res) : all;
   return '<section class="card"><div class="card-head"><h3 class="card-title">' + icon('calendar') + esc(t('reservations')) + '</h3>' +
     '<button class="btn small" data-act="res.add"' + (pid ? ' data-pid="' + pid + '"' : '') + (item ? ' data-item="' + item + '"' : '') + '>' + icon('plus') + '<span>' + esc(t('reserve')) + '</span></button></div>' +
-    (list.length ? '<p class="muted small res-sum">' + esc(t('reservedSummary', { l: reservedSummary(list) })) + '</p><div class="rows">' + list.map(r => resRow(r, !pid)).join('') + '</div>'
+    (list.length ? '<p class="muted small res-sum">' + esc(t('reservedSummary', { l: reservedSummary(all) })) + '</p><div class="rows">' + list.map(r => resRow(r, !pid)).join('') + '</div>' + (cut ? seeAllBtn('res', all.length) : '')
       : '<p class="muted pad">' + esc(t('noReservations')) + '</p>') + '</section>';
 }
 
@@ -90,8 +96,10 @@ Views.sales = {
         '<span class="row-main"><b>' + esc(x.p.name) + '</b><span class="row-sub">' + balanceBadge(x.b) + '</span></span>' + icon('chev', 'row-chev') + '</button>').join('') + '</div>'
         : '<p class="muted pad">' + esc(t('noPeople')) + '</p>') + '</section>';
 
-    const recent = st.ledger.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 12);
-    if (recent.length) html += '<section class="card"><h3 class="card-title">' + esc(t('recent')) + '</h3><div class="rows">' + recent.map(ledgerRow).join('') + '</div></section>';
+    const sorted = st.ledger.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    const recent = SalesMore.recent ? sorted : sorted.slice(0, SALES_SHORT.recent);
+    if (recent.length) html += '<section class="card"><h3 class="card-title">' + esc(t('recent')) + '</h3><div class="rows">' + recent.map(ledgerRow).join('') + '</div>' +
+      (!SalesMore.recent && sorted.length > SALES_SHORT.recent ? seeAllBtn('recent', sorted.length) : '') + '</section>';
     el.innerHTML = html;
   },
 
@@ -415,6 +423,7 @@ const ResForm = {
   }
 };
 
+Actions['sales.more'] = d => { SalesMore[d.k] = true; App.refresh(); };
 Actions['res.add'] = d => ResForm.open({ item: d.item, pid: d.pid || (App.route.tab === 'sales' ? App.route.arg : null) });
 Actions['res.edit'] = d => ResForm.open({ id: d.id });
 Actions['res.give'] = d => SaleForms.give({ resId: d.id, replace: true });

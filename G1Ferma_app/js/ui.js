@@ -416,17 +416,31 @@ function openForm(cfg) {
 }
 
 /* A sheet with a few big buttons to choose from */
-function openChooser(title, options) {
-  const html = '<div class="chooser">' + options.map((o, i) =>
-    '<button type="button" class="choice" data-i="' + i + '"><span class="choice-ic" style="--c:' + (o.color || 'var(--pri)') + '">' + icon(o.icon) + '</span>' +
-    '<span class="choice-txt"><b>' + esc(o.label) + '</b>' + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</span>' + icon('chev') + '</button>').join('') + '</div>';
+/* openChooser(title, options, { peek: n }): with peek, only the first n options show at first;
+   swiping up on the sheet (or tapping "Show all") reveals the rest. */
+function openChooser(title, options, opts) {
+  const peek = opts && opts.peek && opts.peek < options.length ? opts.peek : 0;
+  const html = '<div class="chooser' + (peek ? ' peek' : '') + '">' + options.map((o, i) =>
+    '<button type="button" class="choice' + (peek && i >= peek ? ' extra' : '') + '" data-i="' + i + '"><span class="choice-ic" style="--c:' + (o.color || 'var(--pri)') + '">' + icon(o.icon) + '</span>' +
+    '<span class="choice-txt"><b>' + esc(o.label) + '</b>' + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</span>' + icon('chev') + '</button>').join('') +
+    (peek ? '<button type="button" class="chooser-more" data-more-choices><span class="grip"></span><span>' + esc(t('showAllOptions', { n: options.length - peek })) + '</span></button>' : '') + '</div>';
   Sheets.open({
     title, html,
     onMount(wrap) {
+      const list = $('.chooser', wrap);
+      const expand = () => { if (list.classList.contains('peek')) { list.classList.remove('peek'); list.classList.add('opened'); } };
       wrap.addEventListener('click', e => {
+        if (e.target.closest('[data-more-choices]')) { expand(); return; }
         const b = e.target.closest('.choice');
         if (b) options[Number(b.dataset.i)].run();
       });
+      if (peek) {
+        const sheet = $('.sheet', wrap);
+        let y0 = null;
+        sheet.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
+        sheet.addEventListener('touchmove', e => { if (y0 != null && y0 - e.touches[0].clientY > 30) { expand(); y0 = null; } }, { passive: true });
+        sheet.addEventListener('wheel', e => { if (e.deltaY > 10) expand(); }, { passive: true });
+      }
     }
   });
 }

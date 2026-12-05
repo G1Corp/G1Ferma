@@ -160,4 +160,4 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 - `ui.js`: forms fold date (when it is today), currency and the optional note under **More details**. A field can opt in or out with `advanced: true | false`.
 - `i18n.js`: all `chat_*` strings plus `nav_chat`. **The Albanian wording needs a check by someone native, ideally the farmer.**
 - `app.css`: a "Chat tab" section at the end.
-- `sw.js`: new files added, `CACHE` → `ferma-1.6.1`.
+- `sw.js`: new files added, `CACHE` → `ferma-1.6.2`.
