@@ -25,6 +25,7 @@ Object.assign(L, {
   sf_hidden: ['Hidden', 'E fshehur'],
   sf_availableN: ['{n} {w} to order', '{n} {w} për porosi'],
   sf_noneLeft: ['None left', 'Nuk ka mbetur'],
+  sf_reservedN: ['{n} reserved', '{n} të rezervuara'],
   sf_allInStock: ['All in stock', 'Gjithë stoku'],
   sf_setAmount: ['A set amount', 'Një sasi e caktuar'],
   sf_showIt: ['Show in the store', 'Shfaqe në vitrinë'],
@@ -55,10 +56,12 @@ const sfEntry = key => Store.state.storefront.find(e => e.id === key) || null;
 // Everything the farm could put in the store, with what is in stock right now.
 function storeItems() {
   const s = S(), out = [];
-  const add = (key, info, stock) => out.push({ key, name: info.name, unit: info.unit, whole: info.whole, icon: info.icon, color: info.color, price: info.price || 0, cur: info.cur || s.cur, stock: Math.max(0, stock) });
-  add('milk', itemInfo('milk'), itemStock('milk'));
-  add('eggs', itemInfo('eggs'), itemStock('eggs'));
-  for (const p of Store.state.products) if (p.active !== false) add(p.id, itemInfo(p.id), itemStock(p.id));
+  // reserved: kept for open reservations (accepted customer orders become reservations too), so not for the store
+  const add = (key, info, stock, reserved) => out.push({ key, name: info.name, unit: info.unit, whole: info.whole, icon: info.icon, color: info.color, price: info.price || 0, cur: info.cur || s.cur,
+    stock: Math.max(0, stock), reserved: Math.max(0, reserved || 0) });
+  add('milk', itemInfo('milk'), itemStock('milk'), reservedOf('milk'));
+  add('eggs', itemInfo('eggs'), itemStock('eggs'), reservedOf('eggs'));
+  for (const p of Store.state.products) if (p.active !== false) add(p.id, itemInfo(p.id), itemStock(p.id), reservedOf(p.id));
   // meat: each slaughtered animal that still has kg left (only when its meat weight is written)
   for (const b of Store.state.butchers) {
     const left = meatKgLeft(b);
@@ -67,16 +70,18 @@ function storeItems() {
   return out;
 }
 
-// how much customers can order now: nothing when hidden, never more than in stock
+// how much customers can order now: nothing when hidden, never more than in stock and not reserved
+const sfFree = item => Math.max(0, round2(item.stock - item.reserved));
 function sfAvailable(item, e) {
   if (!e || !e.show) return 0;
-  return e.mode === 'fixed' ? Math.min(e.qty || 0, item.stock) : item.stock;
+  return e.mode === 'fixed' ? Math.min(e.qty || 0, sfFree(item)) : sfFree(item);
 }
 const sfPrice = (item, e) => (e && e.price > 0 ? { price: e.price, cur: e.cur || item.cur } : { price: item.price, cur: item.cur });
 
 function sfRow(i) {
   const e = sfEntry(i.key), on = !!(e && e.show), avail = sfAvailable(i, e), p = sfPrice(i, e);
   const sub = t('inStockNow', { n: fmtNum(i.stock, 2), w: unitWord(i.unit, i.stock) }) +
+    (i.reserved > 0 ? ' · ' + t('sf_reservedN', { n: fmtNum(i.reserved, 2) }) : '') +
     (p.price > 0 ? ' · ' + fmtMoney(p.price, p.cur) + ' / ' + unitWord(i.unit, 1) : '');
   const badge = !on ? '<span class="badge gray">' + esc(t('sf_hidden')) + '</span>'
     : avail > 0 ? '<span class="badge soft">' + esc(t('sf_availableN', { n: fmtNum(avail, 2), w: unitWord(i.unit, avail) })) + '</span>'
