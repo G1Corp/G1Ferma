@@ -62,20 +62,25 @@ document.addEventListener('click', e => {
 
 /* ---------- Toast ---------- */
 let toastTimer = null;
-function toast(msg) {
+let toastUndo = null;
+// toast(msg) or toast(msg, { undo: fn }): an Undo button that runs fn
+function toast(msg, opts) {
   const el = $('#toast');
+  toastUndo = (opts && opts.undo) || null;
   // the X closes it at once; otherwise it goes away by itself (longer messages stay longer)
-  el.innerHTML = '<span class="toast-msg"></span><button type="button" class="toast-x" data-act="toast.close" aria-label="' + esc(t('close')) + '">' + icon('x') + '</button>';
+  el.innerHTML = '<span class="toast-msg"></span>' + (toastUndo ? '<button type="button" class="toast-undo" data-act="toast.undo">' + esc(t('undo')) + '</button>' : '') +
+    '<button type="button" class="toast-x" data-act="toast.close" aria-label="' + esc(t('close')) + '">' + icon('x') + '</button>';
   el.firstChild.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(hideToast, Math.max(2600, msg.length * 55));
+  toastTimer = setTimeout(hideToast, Math.max(toastUndo ? 6000 : 2600, msg.length * 55));
 }
 function hideToast() {
   clearTimeout(toastTimer);
   $('#toast').classList.remove('show');
 }
 Actions['toast.close'] = hideToast;
+Actions['toast.undo'] = () => { const f = toastUndo; toastUndo = null; hideToast(); if (f) f(); };
 
 /* ---------- Sheets (pop-ups that slide up; the phone Back button closes them) ---------- */
 const Sheets = {

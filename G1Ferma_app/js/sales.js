@@ -267,7 +267,7 @@ const SaleForms = {
           Store.state.ledger.push(e);
           recordPaidNow(v, saleTotal(e), e.id);
         }
-        if (res) { res.status = 'done'; res.saleId = e.id; }
+        if (res) { res.status = 'done'; res.saleId = e.id; if (typeof Market !== 'undefined') setTimeout(() => Market.given(res)); }
       },
       onDelete: existing ? () => {
         Store.state.ledger = Store.state.ledger.filter(x => x.id !== existing.id && x.ref !== existing.id);
@@ -452,9 +452,9 @@ const ResForm = {
         r.personId = v.personId; r.date = v.date; r.item = itemOfVals(v); r.qty = qtyOfVals(v); r.note = v.note || '';
         if (!existing) Store.state.reservations.push(r);
         // the status moves the stock: given = sold, waiting / cancelled = not (any sale it made is taken back)
-        const status = v.status || 'open', sale = r.saleId && byId('ledger', r.saleId);
-        if (status !== 'done') ungiveReservation(r, status);
-        else if (!sale) giveReservation(r);
+        const status = v.status || 'open', sale = r.saleId && byId('ledger', r.saleId), wasGiven = existing && existing.status === 'done';
+        if (status !== 'done') { ungiveReservation(r, status); if (wasGiven && typeof Market !== 'undefined') setTimeout(() => Market.ungiven(r)); }
+        else if (!sale) { giveReservation(r); if (typeof Market !== 'undefined') setTimeout(() => Market.given(r)); }
         else {
           r.status = 'done';
           if (was && (was.item !== r.item || was.qty !== r.qty)) {   // changed here: the sale follows
@@ -472,7 +472,23 @@ const ResForm = {
 Actions['sales.more'] = d => { SalesMore[d.k] = true; App.refresh(); };
 Actions['res.add'] = d => ResForm.open({ item: d.item, pid: d.pid || (App.route.tab === 'sales' ? App.route.arg : null) });
 Actions['res.edit'] = d => ResForm.open({ id: d.id });
-Actions['res.give'] = d => SaleForms.give({ resId: d.id, replace: true });
+/* Give now (Today, Sales, calendar, the reservation form): one tap gives it. The sale is written (unpaid, the
+   customer's balance shows it; a shop order is paid) and a shop order it came from is handed over too.
+   Not enough in stock: the sale form opens and says so. */
+Actions['res.give'] = d => {
+  const r = byId('reservations', d.id);
+  if (!r || r.status !== 'open') return;
+  const a = r.item === 'milk' ? Math.floor(stockLiters() / bottleSize() + 1e-9) : itemStock(r.item);
+  if ((r.qty || 0) > a + 1e-9) return SaleForms.give({ resId: d.id, replace: true });
+  giveReservation(r);
+  if (Sheets.stack.length) Sheets.close();
+  Store.save(); App.refresh();
+  const info = itemInfo(r.item);
+  toast(t('resGiven', { x: qtyText(r.qty || 0, info.unit) + (info.kind === 'dairy' ? ' ' + info.name : ''), who: personName(r.personId) }), {
+    undo: () => { ungiveReservation(r, 'open'); Store.save(); App.refresh(); if (typeof Market !== 'undefined') Market.ungiven(r); }
+  });
+  if (typeof Market !== 'undefined') Market.given(r);
+};
 Actions['sale.add'] = d => SaleForms.give({ item: d.item, pid: d.pid || (App.route.tab === 'sales' ? App.route.arg : null) });
 Actions['sale.edit'] = d => SaleForms.give({ id: d.id });
 Actions['pay.add'] = d => SaleForms.pay({ pid: d.pid });

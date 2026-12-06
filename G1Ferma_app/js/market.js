@@ -306,13 +306,13 @@ const Market = {
     App.render(); this.refresh(true);
   },
   // the order's reservations (made when it was accepted); orders accepted before orderId was kept: by name, day and product
-  orderRes(o) {
+  orderRes(o, any) {
     const own = Store.state.reservations.filter(r => r.orderId === o.id);
     if (own.length) return own;
     const name = ((this.people[o.customer_id] || {}).name || '').trim().toLowerCase();
     const byListing = Object.fromEntries(this.listings.map(x => [x.id, x]));
     const items = (o.order_items || []).map(i => (byListing[i.listing_id] || {}).item).filter(Boolean);
-    return Store.state.reservations.filter(r => r.status === 'open' && !r.orderId && r.date === o.day && items.includes(r.item) && /Ferma Market/.test(r.note || '') &&
+    return Store.state.reservations.filter(r => (any || r.status === 'open') && !r.orderId && r.date === o.day && items.includes(r.item) && /Ferma Market/.test(r.note || '') &&
       name && (((Store.state.people.find(p => p.id === r.personId) || {}).name || '').trim().toLowerCase() === name));
   },
   async done(id) {
@@ -320,19 +320,47 @@ const Market = {
     try { await this.setStatus(id, 'done'); } catch (e) { return toast(t('mk_err', { e: e.message })); }
     // handed over: its reservations are given, so the sale is written and the stock goes down; the customer paid the shop price
     if (o) {
-      const byListing = Object.fromEntries(this.listings.map(x => [x.id, x]));
-      const rs = this.orderRes(o).filter(r => r.status === 'open');
-      rs.forEach(r => {
-        const it = (o.order_items || []).find(i => (byListing[i.listing_id] || {}).item === r.item);
-        const l = it && byListing[it.listing_id];
-        const price = it ? Math.round(Number(it.price) / Number((l && l.item_qty) || 1) * 100) / 100 : null;
-        const sale = giveReservation(r, price, itemInfo(r.item).cur || S().cur);
-        if (r.personId) Store.state.ledger.push({ id: uid(), type: 'pay', personId: r.personId, date: D.today(), amount: saleTotal(sale), cur: sale.cur, dir: 'in', ref: sale.id, note: 'Ferma Market' });
-      });
+      const rs = this.orderRes(o);
+      rs.forEach(r => this.settle(o, r));
       if (rs.length) Store.save();
     }
     this.orders = this.orders.filter(x => x.id !== id);
     toast(t('mk_done'));
+    App.render(); this.refresh(true);
+  },
+  // the shop price of an order's product, per unit the farm counts (a listing can be a pack of item_qty)
+  shopPrice(o, item) {
+    const byListing = Object.fromEntries(this.listings.map(x => [x.id, x]));
+    const it = (o.order_items || []).find(i => (byListing[i.listing_id] || {}).item === item);
+    const l = it && byListing[it.listing_id];
+    return it ? Math.round(Number(it.price) / Number((l && l.item_qty) || 1) * 100) / 100 : null;
+  },
+  // a shop order's reservation handed over: given (sale written, stock down), at the shop price and paid
+  settle(o, r) {
+    r.orderId = o.id;
+    const sale = giveReservation(r);
+    if (Store.state.ledger.some(e => e.type === 'pay' && e.ref === sale.id)) return;   // already paid in the sale form
+    const p = this.shopPrice(o, r.item);
+    if (p != null) { sale.price = p; sale.cur = itemInfo(r.item).cur || S().cur; }
+    if (r.personId) Store.state.ledger.push({ id: uid(), type: 'pay', personId: r.personId, date: D.today(), amount: saleTotal(sale), cur: sale.cur, dir: 'in', ref: sale.id, note: 'Ferma Market' });
+  },
+  // a reservation given in the app (Give now, the sale form, or "Given" in its form): when it came from a shop
+  // order, the order is paid and, once all its reservations are given, handed over for the customer too
+  async given(r) {
+    if (!this.on()) return;
+    try { await this.load(); } catch (e) { /* offline: the order stays in the Today card */ }
+    const o = (this.orders || []).find(x => x.status === 'accepted' && (r.orderId ? x.id === r.orderId : this.orderRes(x, true).includes(r)));
+    if (!o) return;
+    this.settle(o, r); Store.save();
+    if (this.orderRes(o, true).every(x => x.status !== 'open')) {
+      try { await this.setStatus(o.id, 'done'); this.orders = this.orders.filter(x => x.id !== o.id); } catch (e) { return toast(t('mk_err', { e: e.message })); }
+    }
+    App.render(); this.refresh(true);
+  },
+  // given back to waiting (Undo, or the status in its form): the shop order is open again
+  async ungiven(r) {
+    if (!r.orderId || !this.on()) return;
+    try { await this.setStatus(r.orderId, 'accepted'); } catch (e) { return toast(t('mk_err', { e: e.message })); }
     App.render(); this.refresh(true);
   }
 };

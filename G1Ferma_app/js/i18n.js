@@ -521,6 +521,8 @@ const L = {
   backupDue: ['Save a copy of your data', 'Ruaj një kopje të të dhënave'],
   backupDueSub: ['The last copy is old or missing', 'Kopja e fundit është e vjetër ose mungon'],
   giveShort: ['Give now', 'Jepi tani'],
+  resGiven: ['Given: {x} to {who}', 'U dha: {x} për {who}'],
+  undo: ['Undo', 'Zhbëje'],
   moreDetails: ['More details', 'Më shumë hollësi'],
   showAllOptions: ['Swipe up or tap for {n} more', 'Rrëshqit lart ose prek për {n} të tjera'],
   filter: ['Filter', 'Filtro'],
