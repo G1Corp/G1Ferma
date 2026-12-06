@@ -813,7 +813,10 @@ function start() {
   openHashFarm();
   Backend.loadFarms().then(async live => {                // null: Supabase or the customer tables not there
     if (live && live.length) {
-      FARMS = live.concat(FARMS.filter(f => !f.real));
+      // an example farm that is now published for real (same name) is not shown twice
+      const same = f => live.some(l => l.name.trim().toLowerCase() === f.name.trim().toLowerCase());
+      FARMS.filter(f => !f.real && same(f)).forEach(f => { if (pins[f.id]) { pins[f.id].remove(); delete pins[f.id]; } });
+      FARMS = live.concat(FARMS.filter(f => !f.real && !same(f)));
       addPins(); renderStatic(); renderList(); fitMap(visibleFarms());
       if (st.sheet && st.sheet.kind === 'farm') rerenderSheet(); else openHashFarm();
     }

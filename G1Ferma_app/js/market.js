@@ -146,13 +146,15 @@ const Market = {
       '<label class="mk-check"><input type="checkbox" name="soldOut"' + (x.sold_out ? ' checked' : '') + '> ' + esc(t('mk_soldOut')) + '</label>' +
       '<button type="button" class="iconbtn" data-act="market.rmProd" aria-label="' + esc(t('mk_remove')) + '">' + icon('trash') + '</button></div>';
   },
+  // a farm without a shop yet starts from the example farm's profile (demo.js), if one was loaded
+  draft() { return this.profile ? null : (S().marketDraft || null); },
   edit() {
-    const f = this.farm(), p = this.profile || {}, has = !!this.profile;
+    const f = this.farm(), draft = this.draft(), p = this.profile || draft || {}, has = !!this.profile;
     const lat = p.lat != null ? p.lat : null, lng = p.lng != null ? p.lng : null;
     const sugg = [];   // milk, eggs and dairy are chosen in the Storefront tab now
     const html = '<form class="form mk-form" novalidate>' +
       '<label class="mk-switch"><input type="checkbox" name="published"' + (has ? (p.published ? ' checked' : '') : ' checked') + '><span>' + esc(t('mk_publish')) + '</span></label>' +
-      '<label class="field"><span class="flabel">' + esc(t('mk_name')) + '</span><input class="inp" name="name" maxlength="80" value="' + esc(p.name || f.name || '') + '"></label>' +
+      '<label class="field"><span class="flabel">' + esc(t('mk_name')) + '</span><input class="inp" name="shopName" maxlength="80" value="' + esc(p.name || f.name || '') + '"></label>' +
       '<div class="field"><span class="flabel">' + esc(t('mk_where')) + '</span><small class="fhint">' + esc(t('mk_whereHint')) + '</small>' +
         '<div class="mk-map"><div id="mk-map"></div><span class="mk-pin">' + icon('pin') + '</span></div>' +
         '<button type="button" class="btn" data-act="market.gps">' + icon('pin') + '<span>' + esc(t('mk_gps')) + '</span></button></div>' +
@@ -166,7 +168,7 @@ const Market = {
       '<div class="field"><span class="flabel">' + esc(t('mk_products')) + '</span>' +
         '<button type="button" class="btn" data-act="go" data-to="store">' + icon('store') + '<span>' + esc(t('nav_store')) + '</span></button>' +
         '<small class="fhint">' + esc(t('mk_inStore')) + '</small></div>' +
-      '<div class="field"><span class="flabel">' + esc(t('mk_others')) + '</span><div class="mk-prods">' + this.others().map(x => this.prodRow(x)).join('') + '</div>' +
+      '<div class="field"><span class="flabel">' + esc(t('mk_others')) + '</span><div class="mk-prods">' + (draft && draft.others && !this.others().length ? draft.others : this.others()).map(x => this.prodRow(x)).join('') + '</div>' +
         '<div class="mk-adds">' + sugg.map((x, i) => '<button type="button" class="chip" data-act="market.addProd" data-i="' + i + '">' + icon('plus') + esc(x.name) + '</button>').join('') +
         '<button type="button" class="chip" data-act="market.addProd" data-i="-1">' + icon('plus') + esc(t('mk_add')) + '</button></div></div>' +
       '<p class="mk-msg bad" hidden></p>' +
@@ -215,13 +217,17 @@ const Market = {
     const sb = this.sb(), farmId = this.farm().id, btn = $('button[type=submit]', form);
     btn.disabled = true;
     try {
+      // the shop name field is shopName, not name: form.name would also match the product rows
       const prof = {
-        farm_id: farmId, published, name: form.name.value.trim() || this.farm().name, village: form.village.value.trim(), address: form.address.value.trim(),
+        farm_id: farmId, published, name: form.shopName.value.trim() || this.farm().name, village: form.village.value.trim(), address: form.address.value.trim(),
         about: form.about.value.trim(), pickup: form.pickup.value.trim(), delivers: form.delivers.checked,
         delivery_fee: form.delivers.checked ? Math.max(0, parseFloat(form.fee.value) || 0) : 0,
         lat: this.pin ? this.pin.lat : null, lng: this.pin ? this.pin.lng : null,
         since: parseInt(form.since.value, 10) || null, updated_at: new Date().toISOString()
       };
+      const pic = this.profile || this.draft() || {};   // keep the photo and logo (the example farms bring theirs)
+      if (pic.photo_url) prof.photo_url = pic.photo_url;
+      if (pic.logo_url) prof.logo_url = pic.logo_url;
       let r = await sb.from('farm_profiles').upsert(prof);
       if (r.error) throw r.error;
       const row = x => ({ farm_id: farmId, type: x.type, name: x.name, unit: x.unit, price: x.price, sold_out: x.sold_out, active: true, item: x.item, item_qty: x.item_qty });

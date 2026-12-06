@@ -34,6 +34,20 @@ cd G1Ferma_app
 
 Then open http://localhost:8080. Settings → "Fill with examples" gives you demo data.
 
+### Demo farms
+
+On an empty farm, Settings → "Fill with examples" offers 5 example farms, each with about two months of history (milkings, animals, breeding, health, customers, sales and payments, dairy, feed, costs) and a shop profile:
+
+| Farm | Size | What |
+|---|---|---|
+| Ferma Bjeshka | small | 4 cows, 2 bulls, 22 hens, cheese and yogurt, one bull for meat |
+| Ferma Lugina | small | 3 cows, 60 hens: mostly eggs |
+| Kopshti i Nënës | small | 2 cows, 12 hens, yogurt, kajmak and vegetables |
+| Bulmeti i Sharrit | medium | 14 cows, 1 bull, 5 calves, 30 hens, cheese and kashkaval, 9 customers |
+| Ferma Dielli | large | 38 cows, 2 bulls, 10 calves, milk for the dairy, 12 customers |
+
+For the demo, make one account and farm per example farm (use the same name), load it, then Settings → Ferma Market: the map pin, village, pickup hours, photo and logo are already filled in, so one save puts it on the customer map (the shop then hides its own example copy). The Storefront tab already shows its milk, eggs and dairy. Without accounts, `?demo=lugina` (or `bjeshka`, `kopshti`, `sharri`, `dielli`) loads one straight away.
+
 ## Git rules
 
 1. Always `git pull` before you start, then commit small and often.
