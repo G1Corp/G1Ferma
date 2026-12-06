@@ -52,7 +52,7 @@ const Chat = {
 
   /* ---------- Conversations (localStorage, this device only) ----------
      Each conversation has its own memory: the AI only sees the open one (see conversation()).
-     New one: the button, or by itself after CHAT_NEW_AFTER_MS without talking (the old one stays in History). */
+     New one: the button, or by itself after CHAT_NEW_AFTER_MS when there is no unsaved context. */
   load() {
     if (this._loaded) return;
     this._loaded = true;
@@ -68,7 +68,9 @@ const Chat = {
     list.forEach(s => { s.msgs = (s.msgs || []).filter(m => m.status !== 'waiting'); });
     this.sessions = list.filter(s => s.msgs.length);
     const cur = this.sessions.find(s => s.id === current);
-    this.use(cur && Date.now() - Math.max(chatLastAt(cur), cur.openedAt || 0) < CHAT_NEW_AFTER_MS ? cur : null);
+    const active = cur && (chatMemoryStart(cur) < cur.msgs.length ||
+      Date.now() - Math.max(chatLastAt(cur), cur.openedAt || 0) < CHAT_NEW_AFTER_MS);
+    this.use(active ? cur : null);
     this._write();
     try { localStorage.removeItem(CHAT_LOG_KEY); } catch (e) { /* blocked */ }
   },
@@ -96,12 +98,15 @@ const Chat = {
     const strip = m => { const c = Object.assign({}, m); delete c.raw; delete c.audio; return c; };
     const data = {
       current: this.cur && this.sessions.includes(this.cur) ? this.cur.id : null,
-      list: this.sessions.map(s => ({ id: s.id, at: s.at, openedAt: s.openedAt, msgs: s.msgs.slice(-CHAT_MAX_LOG).map(strip) }))
+      list: this.sessions.map(s => ({
+        id: s.id, at: s.at, openedAt: s.openedAt, memoryAfterId: s.memoryAfterId,
+        msgs: s.msgs.slice(chatLogStart(s)).map(strip)
+      }))
     };
     try { localStorage.setItem(CHAT_SESSIONS_KEY, JSON.stringify(data)); } catch (e) { /* full or blocked */ }
   },
   canSwitch() {
-    if (this.busy || this.rec) { toast(t('chat_waitFirst')); return false; }
+    if (this.busy || this.rec || this._saving) { toast(t('chat_waitFirst')); return false; }
     return true;
   },
   newSession() {
@@ -168,7 +173,7 @@ const Chat = {
     m.id = m.id || uid();
     m.at = m.at || Date.now();
     this.msgs.push(m);
-    if (this.msgs.length > CHAT_MAX_LOG) this.msgs.splice(0, this.msgs.length - CHAT_MAX_LOG);
+    if (this.cur) this.msgs.splice(0, chatLogStart({ memoryAfterId: this.cur.memoryAfterId, msgs: this.msgs }));
     this.persist();
     return m;
   },
@@ -208,34 +213,30 @@ const Chat = {
   },
 
   /* ---------- Talking to n8n ---------- */
-  /* Keep the original note and answers while Talk is still asking questions.
-     Keep a pending card separately so the farmer can explicitly correct it. */
+  /* The visible conversation stays in History. Only turns after the last
+     successful Save are sent to the AI. */
   conversation(skip) {
-    const turns = this.msgs.filter(m => !skip.includes(m) &&
+    const active = this.msgs.slice(chatMemoryStart(this.cur || { msgs: this.msgs }));
+    const turns = active.filter(m => !skip.includes(m) &&
       ((m.who === 'me' && m.text) || (m.who === 'bot' && m.status !== 'waiting')));
-    const isQuestion = m => m.who === 'bot' && !['cancelled', 'replaced'].includes(m.status) &&
-      ((m.unclear || []).length > 0 || /[?？]\s*$/.test(m.text || ''));
-    let boundary = turns.length - 1;
-    while (boundary >= 0 && (turns[boundary].who === 'me' || isQuestion(turns[boundary]))) boundary--;
-    const followUp = turns.slice(boundary + 1);
-    const history = followUp.some(isQuestion) ? followUp.map(m => ({
+    const history = turns.map(m => ({
       role: m.who === 'me' ? 'user' : 'assistant',
       text: m.who === 'me' ? m.text : assistantTurn(m)
-    })) : [];
-
-    // The final answer can be corrected by voice while its card is open.
-    // Older cards stay visible and can still be edited directly.
-    const candidates = boundary >= 0 ? turns.slice(boundary) : turns;
-    const newest = candidates.slice().reverse().find(m => m.who === 'bot' && (m.actions || []).length);
+    })).filter(turn => turn.text);
+    const newest = turns.slice().reverse().find(m => m.who === 'bot' && (m.actions || []).length);
     const pendingMsg = newest && newest.status === 'pending' ? newest : null;
-    return { history, pending: pendingMsg ? pendingMsg.actions : [], pendingMsg };
+    const lastReply = turns.slice().reverse().find(m => m.who === 'bot');
+    return { history, pending: pendingMsg ? pendingMsg.actions : [], pendingMsg, overview: lastReply?.overview };
   },
 
   async request(payload, convo) {
     const cfg = this.config();
     convo = convo || { history: [], pending: [] };
     const base = { lang: S().lang || 'sq', today: D.today(), context: this.context(), history: convo.history, pending: convo.pending };
-    const overview = !payload.audio && parseOverview(payload.text, base.today, base.context.people);
+    if (!payload.audio && mixedOverviewRequest(payload.text, base.today, base.context.people)) {
+      return normalizeAnswer({ transcript: payload.text, reply: t('chat_overviewSeparate') });
+    }
+    const overview = !payload.audio && parseOverview(payload.text, base.today, base.context.people, convo.overview);
     if (overview) return normalizeAnswer({ transcript: payload.text, overview });
     if (cfg.mock) return this.mock(payload, base);
 
@@ -272,7 +273,12 @@ const Chat = {
     let json;
     try { json = JSON.parse(txt); } catch (e) { throw chatError('chat_errFormat', txt.slice(0, 200)); }
     const answer = normalizeAnswer(json);
-    const report = answer.overview || parseOverview(answer.transcript, base.today, base.context.people);
+    if (mixedOverviewRequest(answer.transcript, base.today, base.context.people)) {
+      return normalizeAnswer({ transcript: answer.transcript, reply: t('chat_overviewSeparate') });
+    }
+    const localReport = parseOverview(answer.transcript, base.today, base.context.people, convo.overview);
+    const localTakesPriority = localReport && ['payables', 'receivables', 'reservations', 'overdue'].includes(localReport.topic);
+    const report = localTakesPriority ? localReport : answer.overview || localReport;
     return report ? normalizeAnswer({ transcript: answer.transcript, overview: report }) : answer;
   },
 
@@ -326,7 +332,7 @@ const Chat = {
 
   /* ---------- Sending ---------- */
   async submit(payload) {
-    if (this.busy) return;
+    if (this.busy || this._saving) return;
     const cfg = this.config();
     let mine;
     if (payload.retryOf !== undefined) {
@@ -335,8 +341,9 @@ const Chat = {
       delete this._retry[payload.errId];
       payload = payload.payload;
     } else {
-      // the app stayed open since yesterday: this starts a new conversation (the old one is in History)
-      if (this.msgs.length && Date.now() - chatLastAt(this.cur) > CHAT_NEW_AFTER_MS) { this.use(null); this.persist(); }
+      // Do not start a fresh conversation on a timeout while a draft is active.
+      if (this.msgs.length && chatMemoryStart(this.cur) === this.msgs.length &&
+          Date.now() - chatLastAt(this.cur) > CHAT_NEW_AFTER_MS) { this.use(null); this.persist(); }
       mine = this.add(payload.audio
         ? { who: 'me', voice: true, secs: payload.secs || 0, text: '' }
         : { who: 'me', text: payload.text });
@@ -384,7 +391,7 @@ const Chat = {
   sendText() {
     const ta = $('#chat-input');
     const text = (ta ? ta.value : this.draft).trim();
-    if (!text || this.busy) return;
+    if (!text || this.busy || this._saving) return;
     this.draft = '';
     if (ta) ta.value = '';
     this.submit({ text });
@@ -394,6 +401,7 @@ const Chat = {
   async save(id) {
     const m = this.find(id);
     if (!m || m.status !== 'pending' || this._saving) return;   // a second tap while saving does nothing
+    if (this.busy) { toast(t('chat_waitFirst')); return; }
     const api = window.FermaActions;
     if (!api || typeof api.apply !== 'function') { toast(t('chat_noApply')); return; }
     this._saving = true;
@@ -401,6 +409,7 @@ const Chat = {
       const res = await api.apply(m.actions, { source: 'chat', transcript: m.transcript || '' });
       if (res && res.ok === false) throw new Error(res.error || 'apply failed');
       m.status = 'saved';
+      if (this.cur) this.cur.memoryAfterId = this.msgs[this.msgs.length - 1].id;
       Habits.note(this.askedFor(m), 1);
       if (res && typeof res.undo === 'function') this._undo[id] = res.undo;
       this.persist();
@@ -450,7 +459,7 @@ const Chat = {
 
   /* ---------- Voice recording ---------- */
   async startRec() {
-    if (this.rec || this.busy) return;
+    if (this.rec || this.busy || this._saving) return;
     stopAudio();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast(t('chat_noMic')); return; }
     let stream;
@@ -528,6 +537,19 @@ function assistantTurn(m) {
   const parts = [m.text].concat(m.unclear || []);
   if ((m.actions || []).length) parts.push('[' + cardState(m.status) + ': ' + cardText(m) + ']');
   return parts.filter(Boolean).join(' ');
+}
+
+function chatMemoryStart(session) {
+  for (let i = session.msgs.length - 1; i >= 0; i--) {
+    const m = session.msgs[i];
+    if (session.memoryAfterId ? m.id === session.memoryAfterId : m.status === 'saved') return i + 1;
+  }
+  return 0;
+}
+
+function chatLogStart(session) {
+  // Preserve all unsaved context even when the visible archive exceeds the usual limit.
+  return Math.min(chatMemoryStart(session), Math.max(0, session.msgs.length - CHAT_MAX_LOG));
 }
 
 function chatLastAt(s) { const m = s.msgs[s.msgs.length - 1]; return (m && m.at) || s.at || 0; }

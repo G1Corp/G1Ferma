@@ -1760,7 +1760,8 @@
             "unfulfilled",
             "done",
             "cancelled",
-            "open"
+            "open",
+            "upcoming"
           ]
         }
       },

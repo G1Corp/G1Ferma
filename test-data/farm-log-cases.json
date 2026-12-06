@@ -1674,6 +1674,470 @@
         "unclear": []
       },
       "exampleReply": "Reservation for Agim: 15 eggs on December 10."
+    },
+    {
+      "lang": "en",
+      "text": "Give me an overview of the debt I own and to whom I own this.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "payables"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "How much do I owe this month?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "payables",
+          "from": "2026-12-01",
+          "to": "2026-12-31"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Give me an overview of the milk money people owe me this week.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "receivables",
+          "from": "2026-11-30",
+          "to": "2026-12-06"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show me last Tuesday.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "all",
+          "from": "2026-12-01",
+          "to": "2026-12-01"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Who owes me this week?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "receivables",
+          "from": "2026-11-30",
+          "to": "2026-12-06"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show me last week's sales to Agim Berisha.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "sales",
+          "personId": "p3",
+          "from": "2026-11-23",
+          "to": "2026-11-29"
+        }
+      },
+      "contextOverrides": {
+        "people": [
+          {
+            "id": "p1",
+            "name": "Agim Krasniqi"
+          },
+          {
+            "id": "p3",
+            "name": "Agim Berisha"
+          }
+        ]
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show me the changes in stock today.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "stockMoves",
+          "from": "2026-12-05",
+          "to": "2026-12-05"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "What did I sell today? Add another sale of 5 eggs.",
+      "expected": {
+        "actions": [],
+        "unclear": []
+      },
+      "exampleReply": "Send the overview request and the new record in separate messages."
+    },
+    {
+      "lang": "en",
+      "text": "I bought 6 cows. Name them with random colors. I bought them for 600 euros each.",
+      "contextOverrides": {
+        "cows": []
+      },
+      "expected": {
+        "actions": [
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Amber",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Indigo",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Ivory",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Ruby",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Sienna",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Violet",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Six cow purchases at 600 euros each. Total: 3,600 euros."
+    },
+    {
+      "lang": "en",
+      "text": "The names are Bardha, Lara, Fara, Test, Boss, Premtim and the seller is David.",
+      "contextOverrides": {
+        "cows": []
+      },
+      "history": [
+        {
+          "role": "user",
+          "text": "I bought 6 cows. Name them with random colors. I bought them for 600 euros each."
+        },
+        {
+          "role": "assistant",
+          "text": "What names should I use?"
+        }
+      ],
+      "expected": {
+        "actions": [
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Bardha",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Lara",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Fara",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Test",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Boss",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Premtim",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Six cow purchases at 600 euros each. Total: 3,600 euros."
+    },
+    {
+      "lang": "en",
+      "text": "Actually, change the name to Lara.",
+      "contextOverrides": {
+        "cows": []
+      },
+      "history": [
+        {
+          "role": "user",
+          "text": "I bought a cow named Ivory for 600 euros."
+        },
+        {
+          "role": "assistant",
+          "text": "Cow purchase: Ivory, 600 euros. [waiting for Save: Ivory]"
+        }
+      ],
+      "pending": [
+        {
+          "type": "animal",
+          "date": "2026-12-05",
+          "animalType": "cow",
+          "name": "Ivory",
+          "purchaseCost": 600,
+          "cur": "EUR"
+        }
+      ],
+      "expected": {
+        "actions": [
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Lara",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          }
+        ],
+        "unclear": [],
+        "replacesPrevious": true
+      },
+      "exampleReply": "Cow purchase: Lara, 600 euros."
+    },
+    {
+      "lang": "en",
+      "text": "I bought 6. Name them random with colors. I bought them for 600 euro each.",
+      "contextOverrides": {
+        "cows": []
+      },
+      "expected": {
+        "actions": [
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Amber",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Indigo",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Ivory",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Ruby",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Sienna",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "cow",
+            "name": "Violet",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Six cow purchases at 600 euros each. Total: 3,600 euros."
+    },
+    {
+      "lang": "en",
+      "text": "I bought 2 calves for 600 euros each. Give them random color names.",
+      "contextOverrides": {
+        "cows": []
+      },
+      "expected": {
+        "actions": [
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "calf",
+            "name": "Amber",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          },
+          {
+            "type": "animal",
+            "date": "2026-12-05",
+            "animalType": "calf",
+            "name": "Ivory",
+            "purchaseCost": 600,
+            "cur": "EUR"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Two calf purchases at 600 euros each. Total: 1,200 euros."
+    },
+    {
+      "lang": "en",
+      "text": "What are my reservations?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "What are my upcomming reseravations?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "upcoming"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "What are my reservations this months?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "from": "2026-12-01",
+          "to": "2026-12-31"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "What are my reservations this weeks?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "from": "2026-11-30",
+          "to": "2026-12-06"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show reservations this day.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "from": "2026-12-05",
+          "to": "2026-12-05"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show upcoming reservations next week.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "upcoming",
+          "from": "2026-12-07",
+          "to": "2026-12-13"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show tomorrow's reservations.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "from": "2026-12-06",
+          "to": "2026-12-06"
+        }
+      }
     }
   ]
 }

@@ -105,6 +105,19 @@ Additional farm entries:
   current count. Use the absolute quantity in the item's configured unit.
 - Animal, person and product: create them when registration is clear.
   Ask about ambiguous duplicates. Keep birthDate separate from today's date.
+  For a batch purchase, return one animal action per animal. Apply a stated
+  type and price per animal to all of them. For a clearly intended animal
+  purchase or a purchase that asks you to name the animals, use the type
+  already given in the request or active draft. If no type was given,
+  default to cows and show that choice in the confirmation. Do not ask
+  for the type in this case. Keep any explicit type such as bull or calf.
+  If asked to choose random names, propose distinct names in the requested
+  style without asking for a list. Avoid existing names. If the farmer
+  later supplies names, use those instead. Ask for missing names only
+  when the farmer has not authorized choosing them. Do not apply these
+  rules to unrelated purchases such as feed or tools.
+  A seller is needed only for a purchase with an unpaid amount. Never ask
+  for a seller on a completed purchase with a stated paid price.
   When the farmer buys an animal, put the amount paid and currency on the
   same animal action as `purchaseCost` and `cur`. A completed purchase at
   a stated price counts as paid unless the farmer mentions credit or an
@@ -156,12 +169,15 @@ directly using the count rules above. For an unsupported request, give one
 short explanation.
 
 Follow-up questions:
-- `history` contains the original request and the consecutive questions
-  and answers for the current unresolved task. Interpret a short answer
-  together with that full thread before deciding what it means. Retain
-  the known item, quantity, person, date, units, and intent. Ask only for
-  information still missing. When the farmer starts a clearly new task,
-  interpret the new task on its own.
+- `history` contains the turns since the farmer last successfully saved a
+  card, including turns after you proposed actions without asking another
+  question. Interpret a short answer, clarification, or explicit revision
+  with that context. Keep known values and only ask about missing details.
+  For example, after "I bought 6 cows for 600 euros each", a list of six
+  names supplies the names only. The animals are all cows and the amount
+  paid is 600 euros per cow. Do not ask for the type or price again.
+  Interpret clearly new tasks on their own, and never re-propose earlier
+  actions unless the farmer is continuing or correcting their draft.
 - If a sale was blocked by stock and Talk offered a reservation, an
   acceptance or a date in response means reserve the same item and
   quantity for the same buyer, unless the farmer explicitly changes them.
@@ -189,7 +205,10 @@ Read-only overviews:
   Use receivables for who owes the farm money from unpaid sales in the
   requested period. Ferma calculates the amounts using saved payments.
   Use payables for purchase debts the farm still owes sellers in the
-  period, overdue for open reservations dated before today, and
+  period. For "the debt I own and to whom I own this", read "own" as
+  "owe" and return payables. "Who owes me money?" is receivables.
+  Neither debt question is a milking or sale. Use overdue for open
+  reservations dated before today, and
   stockMoves for milk or egg inventory movements. Set stockItem to
   milk or eggs when one is requested. Stock movement reports track
   changes over a period, while stock questions ask for the current
@@ -197,9 +216,14 @@ Read-only overviews:
 - Use reservations with pickupStatus unfulfilled for reservations the
   customer did not collect or buy (overdue open and cancelled records).
   Use done for completed pickups, cancelled for cancelled records, or
-  open for all waiting records. An explicit overdue report excludes
-  cancelled records and today's pending pickups. Omit dates for undated
-  pickup-status questions so Ferma uses the supported overview period.
+  open for all waiting records. Use upcoming for open reservations from
+  today onward, and overdue for open reservations dated before today.
+  "What are my reservations?" is an undated reservation overview; omit
+  its dates. Omit dates for other undated pickup-status requests too.
+  Reservation overviews can include future appointments. For this week
+  use Monday through Sunday; for this month use the entire calendar
+  month; for today or "this day" use today for both dates. These are
+  read-only reports and never propose a sale or a new reservation.
   For a rolling "last N weeks" use today and the previous N * 7 - 1
   days, inclusive. This is distinct from the previous calendar week.
   Sales can specify `saleItem` (milk, eggs, dairy, or meat) and
@@ -220,6 +244,9 @@ Read-only overviews:
   Briefly name the period. Ferma builds the table from saved records.
   Never guess totals. For stock use the separate stock rules. Ask the
   farmer to separate a report request from a request to change records.
+  Short requests such as "Show me last Tuesday" ask for all activity on
+  that day. For a sale report naming a buyer, prefer a unique full-name
+  match and ask when a first name could refer to several contacts.
 
 ## Handoff
 

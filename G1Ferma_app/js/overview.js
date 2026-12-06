@@ -4,7 +4,7 @@
 const OVERVIEW_TOPICS = ['all', 'sales', 'animals', 'eggs', 'milk', 'feed', 'dairy', 'reservations', 'health', 'finance', 'slaughter', 'cuts', 'receivables', 'payables', 'overdue', 'stockMoves'];
 
 const OVERVIEW_SALE_ITEMS = ['milk', 'eggs', 'dairy', 'meat'];
-const PICKUP_FILTERS = ['unfulfilled', 'done', 'cancelled', 'open'];
+const PICKUP_FILTERS = ['unfulfilled', 'done', 'cancelled', 'open', 'upcoming'];
 
 function validOverview(query) {
   const validDate = date => D.valid(date) && D.fmt(D.parse(date)) === date;
@@ -20,27 +20,62 @@ function validOverview(query) {
 
 function limitOverview(query, today) {
   const earliest = D.addMonths(D.monthStart(today), -1);
-  const from = query.from && query.from > earliest ? query.from : earliest;
-  const to = query.to && query.to < today ? query.to : today;
+  const upcoming = query.topic === 'reservations' && query.pickupStatus === 'upcoming';
+  const lower = upcoming ? today : earliest;
+  const from = query.from && query.from > lower ? query.from : lower;
+  const includesFuture = query.topic === 'reservations' &&
+    !['unfulfilled', 'done'].includes(query.pickupStatus);
+  let to = query.to && query.to < today ? query.to : today;
+  if (includesFuture && query.to) {
+    to = query.to;
+  } else if (includesFuture) {
+    for (const entry of Store.state.reservations) {
+      if (D.valid(entry.date) && entry.date > to && pickupMatches(entry, query, today)) to = entry.date;
+    }
+  }
   return from <= to ? { ...query, from, to } : null;
 }
 
-function parseOverview(message, today, people = []) {
-  const text = String(message || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+function overviewWords(text) {
+  return String(text || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+}
+
+function mixedOverviewRequest(message, today, people) {
+  const [first, ...commands] = String(message || '').split(
+    /(?:[.!?;]\s*|\s+and\s+(?:also\s+)?)(?=(?:add|record|log|save|cancel|delete|reserve|sell|set)\b)/iu
+  );
+  return commands.length > 0 && !!parseOverview(first, today, people);
+}
+
+function parseOverview(message, today, people = [], previous = null) {
+  let text = overviewWords(message)
+    .replace(/\b(?:reseravations?|reservatons?)\b/gu, 'reservations')
+    .replace(/\bupcomming\b/gu, 'upcoming')
+    .replace(/\b(this|last|next)\s+(weeks|months)\b/gu, (_, period, unit) => period + ' ' + unit.slice(0, -1));
+  const pickupFollowUp = /^(?:what about |and )?(?:today|tomorrow|yesterday|this day|(?:this|last|next) (?:week|month))\s*[.!?]?$/u;
+  if (previous?.topic === 'reservations' && pickupFollowUp.test(text)) {
+    text = 'show ' + (previous.pickupStatus === 'upcoming' ? 'upcoming ' : '') + 'reservations ' + text;
+  }
   const asksForOverview = /\b(overview|summary|report|recap|pasqyre|permbledhje|raport)\b/u.test(text);
+  const asksForSales = /\b(?:show|list|give)\b.*\bsales\b/u.test(text);
   const asksForRecords = /\b(what (?:did|have) i (?:sell|sold|do|done|buy|bought)|what i (?:sold|bought|did)|to whom i sold|who (?:did i sell|i sold)|which animals? (?:did i slaughter|(?:were|was) slaughtered)|what (?:animals? (?:did i slaughter|were slaughtered)|(?:meat )?(?:cuts?|parts?) did i (?:sell|keep|cut))|how much (?:meat|milk|cheese|dairy|feed|money)|how many (?:eggs|(?:animals|cows|bulls|calves) (?:did i buy|i bought))|sa (?:veze|kafshe bleva|lope bleva))\b/u.test(text);
-  const asksWhoOwes = /\b(?:owes?|owns?) (?:me|us) money\b|\b(?:unpaid|outstanding) sales\b|\b(?:kush na ka borxh|kush me ka borxh)\b/u.test(text);
-  const asksWhomWeOwe = /\b(whom? (?:do|does) (?:i|we) owe|(?:i|we) owe money to|unpaid (?:animal )?purchases|kujt i kemi borxh)\b/u.test(text);
+  const asksForDate = /^(?:please )?(?:show me|give me) (?:last |previous )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|yesterday|this week|last week|this month|last month)\s*[.!?]?$/u.test(text);
+  const asksWhoOwes = /\b(?:owes?|owns?) (?:me|us)(?: money)?\b|\b(?:unpaid|outstanding) sales\b|\bmoney (?:people|customers|buyers) owe (?:me|us)\b|\b(?:kush na ka borxh|kush me ka borxh)\b/u.test(text);
+  const asksWhomWeOwe = /\b(whom? (?:do|does) (?:i|we) owe|what (?:do|does) (?:i|we) owe|how much (?:do|does) (?:i|we) owe|(?:i|we) owe money|unpaid (?:animal )?purchases|kujt i kemi borxh)\b/u.test(text) ||
+    /\b(?:debts?|money) (?:that )?(?:i|we) (?:owe|own)\b|\bto whom (?:i|we) owe\b/u.test(text);
   const hasPickup = /\b(?:pickups?|reservations?|reserved|orders?)\b/u.test(text);
   const missedPickup = /\bmissed (?:pickups?|reservations?|orders?)\b/u.test(text) ||
     (hasPickup && /\b(?:didn['’]t|did not|never) (?:buy|pick up|collect|come|get picked up|get collected)\b|\b(?:not picked up|not collected|unfulfilled|no[ -]shows?)\b/u.test(text));
   const asksOverdue = /\b(?:overdue|late) (?:pickups?|reservations?|orders?)\b|\b(?:pickups?|reservations?) (?:are|were) overdue\b/u.test(text);
-  const asksPickups = hasPickup && (/\b(?:which|what|who|how many)\b/u.test(text) || missedPickup);
+  const asksPickups = hasPickup && (/\b(?:which|what|who|how many|show|list|upcoming)\b/u.test(text) ||
+    /^\s*(?:(?:my|our|today's)\s+)?reservations\b/u.test(text) || missedPickup);
   const asksStockMoves = /\b(?:stock|inventory) (?:changes?|movements?)\b|\b(?:stock|inventory) changed\b|\bchanges? (?:in|to) (?:milk |egg )?stock\b/u.test(text);
-  if (!asksForOverview && !asksForRecords && !asksWhoOwes && !asksWhomWeOwe && !asksOverdue && !asksPickups && !asksStockMoves) return null;
-  if (/\b(in stock|in inventory|ne stok|left in stock)\b/u.test(text)) return null;
+  if (!asksForOverview && !asksForRecords && !asksForSales && !asksForDate && !asksWhoOwes && !asksWhomWeOwe && !asksOverdue && !asksPickups && !asksStockMoves) return null;
+  if (!asksStockMoves && /\b(in stock|in inventory|ne stok|left in stock)\b/u.test(text)) return null;
   // Let the live interpreter handle explicit ranges and compound requests.
-  if (/\b(between|from|next|ago|since|except|before|after|midis|nga|para|pas)\b/u.test(text)) return null;
+  const isNextPickupPeriod = hasPickup && /\bnext (?:week|month)\b/u.test(text);
+  if (/\b(between|from|ago|since|except|before|after|midis|nga|para|pas)\b/u.test(text) ||
+      (/\bnext\b/u.test(text) && !isNextPickupPeriod)) return null;
 
   const isPurchase = /\b(buy|bought|purchase\w*|bleva|bler\w*)\b/u.test(text);
   const asksForCuts = /\b(meat cuts?|meat parts?|(?:cuts?|parts?) (?:sold|kept|slaughtered)|slaughtered (?:cuts?|parts?)|pjeset e mishit)\b/u.test(text) ||
@@ -65,6 +100,7 @@ function parseOverview(message, today, people = []) {
   const query = { topic };
   if (topic === 'reservations') {
     if (missedPickup) query.pickupStatus = 'unfulfilled';
+    else if (/\bupcoming\b/u.test(text)) query.pickupStatus = 'upcoming';
     else if (/\b(?:cancelled|canceled|anuluar)\b/u.test(text)) query.pickupStatus = 'cancelled';
     else if (/\b(?:picked up|collected|fulfilled|completed|bought)\b/u.test(text)) query.pickupStatus = 'done';
     else if (/\b(?:waiting|open|pending)\b/u.test(text)) query.pickupStatus = 'open';
@@ -84,12 +120,20 @@ function parseOverview(message, today, people = []) {
     else if (/\b(milk|bottles?|qumesht|shishe)\b/u.test(text)) query.saleItem = 'milk';
     else if (/\b(eggs?|veze)\b/u.test(text)) query.saleItem = 'eggs';
     else if (/\b(dairy|cheese|yogurt|bulmet|djath\w*)\b/u.test(text)) query.saleItem = 'dairy';
-    const buyer = text.match(/\b(?:sold|sell)\b.*?\bto\s+([\p{L}][\p{L}'-]*)/u);
-    if (buyer && !['whom', 'who', 'today', 'yesterday', 'last', 'this'].includes(buyer[1])) {
-      const matches = people.filter(person =>
-        person.name && person.name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').split(/\s+/)[0] === buyer[1]);
-      if (matches.length !== 1) return null;
-      query.personId = matches[0].id;
+    const buyer = text.match(/\b(?:sold|sell|sales?)\b.*?\bto\s+([\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*)*)/u);
+    if (buyer) {
+      const requested = buyer[1].split(/\s+/);
+      if (!['whom', 'who', 'today', 'yesterday', 'last', 'this'].includes(requested[0])) {
+        const contacts = people.filter(person => person.name).map(person => ({
+          id: person.id, words: overviewWords(person.name.trim()).split(/\s+/)
+        }));
+        const exact = contacts.filter(contact => contact.words.every((word, i) => word === requested[i]));
+        const longest = Math.max(0, ...exact.map(contact => contact.words.length));
+        const matches = longest > 1 ? exact.filter(contact => contact.words.length === longest)
+          : contacts.filter(contact => contact.words[0] === requested[0]);
+        if (matches.length !== 1) return null;
+        query.personId = matches[0].id;
+      }
     }
   }
 
@@ -114,6 +158,20 @@ function parseOverview(message, today, people = []) {
   if (/\b(this|current) month\b|\bkete muaj\b/u.test(text)) {
     return { ...query, from: D.monthStart(today), to: D.monthEnd(today) };
   }
+  if (topic === 'reservations') {
+    if (/\bnext week\b/u.test(text)) {
+      const from = D.add(D.weekStart(today), 7);
+      return { ...query, from, to: D.add(from, 6) };
+    }
+    if (/\bnext month\b/u.test(text)) {
+      const from = D.addMonths(D.monthStart(today), 1);
+      return { ...query, from, to: D.monthEnd(from) };
+    }
+    if (/\b(tomorrow|neser)\b/u.test(text)) {
+      const date = D.add(today, 1);
+      return { ...query, from: date, to: date };
+    }
+  }
   const weekday = text.match(/\b(?:(last|previous) )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/u);
   if (weekday) {
     const weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
@@ -130,9 +188,9 @@ function parseOverview(message, today, people = []) {
     const date = D.add(today, -1);
     return { ...query, from: date, to: date };
   }
-  if (/\b(today|sot)\b/u.test(text)) return { ...query, from: today, to: today };
-  if (/\b(last|this|past|previous|on|during|kaluar)\b/u.test(text)) return null;
-  return (['animals', 'receivables', 'payables', 'overdue'].includes(topic) || query.pickupStatus) ? query : { ...query, from: today, to: today };
+  if (/\b(today|sot|this day)\b/u.test(text)) return { ...query, from: today, to: today };
+  if (/\b(last|past|previous|on|during|kaluar)\b|\bthis (?:year|quarter|season)\b/u.test(text)) return null;
+  return (['animals', 'receivables', 'payables', 'overdue', 'reservations'].includes(topic) || query.pickupStatus) ? query : { ...query, from: today, to: today };
 }
 
 /* Allocate recorded payments before selecting the report period, using
@@ -219,6 +277,14 @@ function overviewStockMoves(query) {
   return { rows, summary };
 }
 
+function pickupMatches(reservation, query, today) {
+  const status = reservation.status || 'open';
+  if (query.topic === 'overdue') return status === 'open' && reservation.date < today;
+  if (query.pickupStatus === 'upcoming') return status === 'open' && reservation.date >= today;
+  if (query.pickupStatus === 'unfulfilled') return status === 'cancelled' || (status === 'open' && reservation.date < today);
+  return !query.pickupStatus || status === query.pickupStatus;
+}
+
 function overviewPickups(query) {
   const today = D.today();
   const counts = new Map();
@@ -228,10 +294,7 @@ function overviewPickups(query) {
     if (!D.valid(reservation.date) || !inRange(reservation.date, query.from, query.to)) continue;
     const status = reservation.status || 'open';
     const outcome = status === 'open' && reservation.date < today ? 'overdue' : status;
-    const filter = query.pickupStatus;
-    if (query.topic === 'overdue' && outcome !== 'overdue') continue;
-    if (filter === 'unfulfilled' && !['overdue', 'cancelled'].includes(outcome)) continue;
-    if (filter && filter !== 'unfulfilled' && status !== filter) continue;
+    if (!pickupMatches(reservation, query, today)) continue;
 
     counts.set(outcome, (counts.get(outcome) || 0) + 1);
     const item = itemInfo(reservation.item);
@@ -392,8 +455,8 @@ function renderOverview(query) {
     reservations: 'reservation', health: 'chat_overviewHealth', finance: 'nav_finance',
     slaughter: 'chat_overviewSlaughter', cuts: 'chat_overviewCuts', receivables: 'chat_overviewReceivables',
     payables: 'chat_overviewPayables', overdue: 'chat_overviewOverdue', stockMoves: 'chat_overviewStockMoves' };
-  const title = t(titles[query.topic]);
-  if (!period) return '<section class="chat-overview"><h3>' + esc(title) + '</h3><p>' + esc(t('chat_overviewDateLimit')) + '</p></section>';
+  const title = t(query.pickupStatus === 'upcoming' ? 'chat_overviewUpcoming' : titles[query.topic]);
+  if (!period) return '<section class="chat-overview"><h3>' + esc(title) + '</h3><p>' + esc(t(query.topic === 'reservations' ? 'chat_pickupDateLimit' : 'chat_overviewDateLimit')) + '</p></section>';
 
   const { rows, summary } = overviewReport(period);
   const range = period.from === period.to ? fmtDate(period.from, 'long') : fmtRange(period.from, period.to);
