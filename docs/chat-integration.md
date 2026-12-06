@@ -155,7 +155,7 @@ const result = await window.FermaActions.apply(actions, { source: 'chat', transc
 - **Stock:** selling more than the app counts in stock is not blocked from the chat. A `stockCount` sets the stock to exactly the number said, even after such a sale.
 - **Milking:** a milking with no `session` is a record for the whole day and is saved without one.
 
-**Action types:** the card shows and lets the farmer edit all 21 types in `prompts/farm-log.schema.json`: milking, eggs, sale, payment, dairy, feed, expense, income, note, slaughter, meatSale, meatKept, sickness, breeding, vet, reservation, stockCount, animal, flockCount, person, product. `apply()` handles each of them. Every case in `test-data/farm-log-cases.json` shows correctly on the card.
+**Action types:** the card shows and lets the farmer edit all 22 types in `prompts/farm-log.schema.json`: milking, eggs, sale, payment, dairy, feed, expense, income, note, slaughter, meatSale, meatKept, sickness, breeding, vet, reservation, stockCount, animal, flockCount, person, product, priceChange. `apply()` handles each of them. Every case in `test-data/farm-log-cases.json` shows correctly on the card.
 
 **Before the save (what the farmer can change):** each line of the card can be tapped to edit it in a small form, or removed.
 - **Fields:** amount, buyer (or cash for sales), price, date, the animal, the slaughtered animal, the meat part and side, the feed kind and unit, and so on.

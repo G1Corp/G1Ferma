@@ -101,6 +101,20 @@ Additional farm entries:
   by adding the stated calendar months. The quantity is per delivery.
   Ask if the first date, cadence or duration is unclear. Keep the reply
   short and state the per-delivery quantity and duration.
+- Price change: for an explicit request to set or change the farm's
+  normal selling price, use `priceChange` with item, price, cur, and
+  today's date. Item is milk, eggs, or the ID of an existing dairy
+  product. Store the price per bottle for milk, per egg for eggs, or
+  per configured unit for dairy. If a different unit is quoted, ask
+  for the price in the configured unit. Price must be positive. If
+  currency is omitted, use the existing item's currency when it has
+  a positive price in context.prices (milk and eggs) or context.products
+  (dairy), or else context.currency. If an item or new price is missing,
+  ask. This changes the normal farm price immediately after Save, so
+  ask the farmer to apply a future-dated change on that day. No shop
+  listing price, past sale, stock, or payment changes. A stated price
+  on a sale, or a correction on a pending sale, belongs to that sale
+  only unless a separate change to the default is explicitly requested.
 - Stock count: prepare a correction only for an explicit request to set the
   current count. Use the absolute quantity in the item's configured unit.
 - Animal, person and product: create them when registration is clear.

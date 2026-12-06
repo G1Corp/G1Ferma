@@ -185,7 +185,7 @@ const Chat = {
     return {
       cows: st.animals.filter(a => (a.status || 'active') === 'active').map(a => ({ id: a.id, name: a.name || '', tag: a.tag || '', type: a.type })),
       people: st.people.map(p => ({ id: p.id, name: p.name || '' })),
-      products: st.products.filter(p => p.active !== false).map(p => ({ id: p.id, name: productName(p), unit: p.unit, stock: productStock(p.id) })),
+      products: st.products.filter(p => p.active !== false).map(p => ({ id: p.id, name: productName(p), unit: p.unit, stock: productStock(p.id), price: p.price || 0, cur: p.cur || S().cur })),
       butchers: st.butchers.map(batch => {
         const taken = meatTaken(batch.id);
         const kgLeft = meatKgLeft(batch);
@@ -207,6 +207,10 @@ const Chat = {
         };
       }),
       stock: { milkBottles: stockBottles(), eggs: eggStock() },
+      prices: {
+        milk: { price: S().bottlePrice, cur: S().bottlePriceCur },
+        eggs: { price: S().eggPrice, cur: S().eggPriceCur }
+      },
       currency: S().cur,
       bottleSize: bottleSize()
     };
@@ -739,6 +743,13 @@ function describeAction(a) {
       return { icon: 'hen', color: 'var(--c-egg)', text: t('chat_aFlock', { h: fmtNum(num0(a.hens), 0), r: fmtNum(num0(a.roosters), 0) }) };
     case 'person':
       return { icon: 'user', color: 'var(--c-inc)', text: t('chat_aPerson', { name: a.name || '' }) + (a.phone ? ' · ' + a.phone : '') };
+    case 'priceChange': {
+      if (!chatItemOk(a.item)) return { icon: 'coin', color: 'var(--danger)', text: t('fa_unknownProduct'), warn: true };
+      const info = itemInfo(a.item);
+      return { icon: info.icon, color: info.color, text: t('chat_aPriceChange', {
+        item: info.name, price: money(a.price, a.cur), unit: unitWord(info.unit, 1)
+      }), warn: !(num0(a.price) > 0) };
+    }
     case 'product':
       return { icon: 'cheese', color: 'var(--c-dairy)', text: t('chat_aProduct', { name: a.name || '' }) + ' · ' + (a.unit || 'kg') + (num0(a.price) ? ' · ' + money(a.price, a.cur) : '') };
     default:
@@ -1016,6 +1027,9 @@ function editChatAction(msgId, i) {
     case 'person':
       fields = [{ key: 'name', label: t('name'), type: 'text', required: true }, { key: 'phone', label: t('chat_fPhone'), type: 'text' }];
       break;
+    case 'priceChange':
+      fields = [itemSelect(), { key: 'price', label: t('chat_fPrice'), type: 'money', required: true, positive: true }, cur];
+      break;
     case 'product':
       fields = [
         { key: 'name', label: t('name'), type: 'text', required: true },
@@ -1025,7 +1039,7 @@ function editChatAction(msgId, i) {
     default:
       fields = [];
   }
-  if (!fields.some(f => f.key === 'date')) fields.push({ key: 'date', label: t('date'), type: 'date', required: true, future: a.type === 'note' });
+  if (a.type !== 'priceChange' && !fields.some(f => f.key === 'date')) fields.push({ key: 'date', label: t('date'), type: 'date', required: true, future: a.type === 'note' });
   if (!D.valid(v.date)) v.date = D.today();
 
   openForm({

@@ -614,6 +614,7 @@ const L = {
   chat_aAnimal: ['New animal: {name} ({type})', 'Kafshë e re: {name} ({type})'],
   chat_aFlock: ['Chickens: {h} hens, {r} roosters', 'Pulat: {h} pula, {r} gjela'],
   chat_aPerson: ['New person: {name}', 'Person i ri: {name}'],
+  chat_aPriceChange: ['New price for {item}: {price} per {unit}', 'Çmimi i ri për {item}: {price} për {unit}'],
   chat_aProduct: ['New product: {name}', 'Produkt i ri: {name}'],
   chat_fLiveKg: ['Full weight', 'Pesha e plotë'],
   chat_fMeatKg: ['Meat weight', 'Pesha e mishit'],

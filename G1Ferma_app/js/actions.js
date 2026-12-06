@@ -244,6 +244,24 @@ const FermaActions = (() => {
       tx.add('people', { id: uid(), name, phone: text(a.phone), note: text(a.note) });
     },
 
+    priceChange(a, tx) {
+      const item = text(a.item);
+      if (!isItem(item)) fail('fa_unknownProduct');
+      if (D.valid(a.date) && a.date > D.today()) fail('dateInFuture');
+      const price = num(a.price, 'price', { positive: true });
+      if (!(price > 0)) fail('fa_badNumber', { f: 'price' });
+      const currency = cur(a.cur);
+      if (item === 'milk' || item === 'eggs') {
+        const key = item === 'milk' ? 'bottlePrice' : 'eggPrice';
+        tx.set(S(), key, price);
+        tx.set(S(), key + 'Cur', currency);
+      } else {
+        const product = productById(item);
+        tx.set(product, 'price', price);
+        tx.set(product, 'cur', currency);
+      }
+    },
+
     product(a, tx) {
       const name = need(a.name, 'name');
       if (Store.state.products.some(p => sameName(productName(p), name))) return;  // already there

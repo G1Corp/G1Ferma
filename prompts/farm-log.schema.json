@@ -1680,6 +1680,41 @@
               "unit"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "date",
+              "item",
+              "price",
+              "cur"
+            ],
+            "properties": {
+              "type": {
+                "const": "priceChange"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date"
+              },
+              "item": {
+                "type": "string",
+                "minLength": 1
+              },
+              "price": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "cur": {
+                "enum": [
+                  "MKD",
+                  "EUR"
+                ]
+              }
+            }
           }
         ]
       }

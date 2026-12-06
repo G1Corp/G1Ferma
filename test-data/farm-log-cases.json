@@ -2327,6 +2327,88 @@
           "personId": "p1"
         }
       }
+    },
+    {
+      "lang": "en",
+      "text": "Set the milk price to 70 denars per bottle.",
+      "expected": {
+        "actions": [
+          {
+            "type": "priceChange",
+            "date": "2026-12-05",
+            "item": "milk",
+            "price": 70,
+            "cur": "MKD"
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Change the egg price to 12 denars each.",
+      "expected": {
+        "actions": [
+          {
+            "type": "priceChange",
+            "date": "2026-12-05",
+            "item": "eggs",
+            "price": 12,
+            "cur": "MKD"
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Set cheese to 5 euros per kg.",
+      "expected": {
+        "actions": [
+          {
+            "type": "priceChange",
+            "date": "2026-12-05",
+            "item": "cheese",
+            "price": 5,
+            "cur": "EUR"
+          }
+        ],
+        "unclear": []
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Change the milk price to 2 per bottle.",
+      "expected": {
+        "actions": [
+          {
+            "type": "priceChange",
+            "date": "2026-12-05",
+            "item": "milk",
+            "price": 2,
+            "cur": "EUR"
+          }
+        ],
+        "unclear": []
+      },
+      "contextOverrides": {
+        "prices": {
+          "milk": {
+            "price": 1.5,
+            "cur": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Change the milk price to 60 denars per liter.",
+      "expected": {
+        "actions": [],
+        "unclear": [
+          "Ask for the price per bottle."
+        ]
+      }
     }
   ]
 }
