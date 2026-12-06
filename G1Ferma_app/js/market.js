@@ -287,7 +287,11 @@ const Market = {
       .map(({ i, l }) => ({ type: 'reservation', item: l.item, qty: Math.round(Number(i.qty) * Number(l.item_qty || 1) * 100) / 100, date: o.day, newPerson: name, note: 'Ferma Market' }));
     let inCal = false;
     if (acts.length && window.FermaActions) {
+      const before = new Set(Store.state.reservations.map(r => r.id));
       try { await FermaActions.apply(acts, { source: 'market' }); inCal = true; } catch (e) { console.warn('Ferma Market: reservation not made', e); }
+      // remember which order they belong to, so "Handed over" can give them
+      const made = Store.state.reservations.filter(r => !before.has(r.id));
+      if (made.length) { made.forEach(r => { r.orderId = o.id; }); Store.save(); }
     }
     toast(t(inCal ? 'mk_accepted' : 'mk_acceptedOnly'));
     o.status = 'accepted';
@@ -301,8 +305,32 @@ const Market = {
     this.orders = this.orders.filter(x => x.id !== id);
     App.render(); this.refresh(true);
   },
+  // the order's reservations (made when it was accepted); orders accepted before orderId was kept: by name, day and product
+  orderRes(o) {
+    const own = Store.state.reservations.filter(r => r.orderId === o.id);
+    if (own.length) return own;
+    const name = ((this.people[o.customer_id] || {}).name || '').trim().toLowerCase();
+    const byListing = Object.fromEntries(this.listings.map(x => [x.id, x]));
+    const items = (o.order_items || []).map(i => (byListing[i.listing_id] || {}).item).filter(Boolean);
+    return Store.state.reservations.filter(r => r.status === 'open' && !r.orderId && r.date === o.day && items.includes(r.item) && /Ferma Market/.test(r.note || '') &&
+      name && (((Store.state.people.find(p => p.id === r.personId) || {}).name || '').trim().toLowerCase() === name));
+  },
   async done(id) {
+    const o = this.orders.find(x => x.id === id);
     try { await this.setStatus(id, 'done'); } catch (e) { return toast(t('mk_err', { e: e.message })); }
+    // handed over: its reservations are given, so the sale is written and the stock goes down; the customer paid the shop price
+    if (o) {
+      const byListing = Object.fromEntries(this.listings.map(x => [x.id, x]));
+      const rs = this.orderRes(o).filter(r => r.status === 'open');
+      rs.forEach(r => {
+        const it = (o.order_items || []).find(i => (byListing[i.listing_id] || {}).item === r.item);
+        const l = it && byListing[it.listing_id];
+        const price = it ? Math.round(Number(it.price) / Number((l && l.item_qty) || 1) * 100) / 100 : null;
+        const sale = giveReservation(r, price, itemInfo(r.item).cur || S().cur);
+        if (r.personId) Store.state.ledger.push({ id: uid(), type: 'pay', personId: r.personId, date: D.today(), amount: saleTotal(sale), cur: sale.cur, dir: 'in', ref: sale.id, note: 'Ferma Market' });
+      });
+      if (rs.length) Store.save();
+    }
     this.orders = this.orders.filter(x => x.id !== id);
     toast(t('mk_done'));
     App.render(); this.refresh(true);

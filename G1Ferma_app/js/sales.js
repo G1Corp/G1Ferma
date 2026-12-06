@@ -385,6 +385,25 @@ const SaleForms = {
   }
 };
 
+/* A reservation handed over: the sale is written, so the stock goes down (unpaid unless a payment is
+   written too). Used by the reservation form (status "Given") and by Ferma Market ("Handed over"). */
+function giveReservation(r, price, cur) {
+  const had = r.saleId && byId('ledger', r.saleId);
+  if (had) { r.status = 'done'; return had; }
+  const inf = itemInfo(r.item);
+  const e = { id: uid(), type: 'sale', item: r.item, qty: r.qty || 0, personId: r.personId || null, date: D.today(),
+    price: price != null ? price : (inf.price || 0), cur: cur || (inf.price ? inf.cur : S().cur), note: r.note || '' };
+  if (r.item === 'milk') e.bottleSize = bottleSize();
+  Store.state.ledger.push(e);
+  r.status = 'done'; r.saleId = e.id;
+  return e;
+}
+/* Back to waiting, or cancelled: the sale it wrote is taken back, so the stock comes back too */
+function ungiveReservation(r, status) {
+  if (r.saleId) Store.state.ledger = Store.state.ledger.filter(x => x.id !== r.saleId && x.ref !== r.saleId);
+  r.saleId = null; r.status = status;
+}
+
 /* Something reserved by a person for a certain day; shown in Sales and on the calendar */
 const ResForm = {
   open(init) {
@@ -419,10 +438,30 @@ const ResForm = {
         { key: 'note', label: t('noteOptional'), type: 'textarea' }
       ],
       onChange: syncQty,
+      // "Given" writes a sale: only as much as is in stock
+      validate: v => {
+        if (v.status !== 'done' || (existing && existing.saleId && byId('ledger', existing.saleId))) return null;
+        const item = itemOfVals(v), n = qtyOfVals(v);
+        const a = item === 'milk' ? Math.floor(stockLiters() / bottleSize() + 1e-9) : round2(itemStock(item));
+        if (!item || n <= a + 1e-9) return null;
+        return t(item === 'milk' ? 'notEnoughBottles' : 'notEnoughOf', { n: fmtNum(a, 2), w: unitWord(itemInfo(item).unit, a), x: itemInfo(item).name.toLowerCase() });
+      },
       onSave(v) {
         const r = existing || { id: uid(), saleId: null };
-        r.personId = v.personId; r.date = v.date; r.item = itemOfVals(v); r.qty = qtyOfVals(v); r.status = v.status || 'open'; r.note = v.note || '';
+        const was = existing ? { item: existing.item, qty: existing.qty } : null;
+        r.personId = v.personId; r.date = v.date; r.item = itemOfVals(v); r.qty = qtyOfVals(v); r.note = v.note || '';
         if (!existing) Store.state.reservations.push(r);
+        // the status moves the stock: given = sold, waiting / cancelled = not (any sale it made is taken back)
+        const status = v.status || 'open', sale = r.saleId && byId('ledger', r.saleId);
+        if (status !== 'done') ungiveReservation(r, status);
+        else if (!sale) giveReservation(r);
+        else {
+          r.status = 'done';
+          if (was && (was.item !== r.item || was.qty !== r.qty)) {   // changed here: the sale follows
+            sale.item = r.item; sale.qty = r.qty; sale.personId = r.personId || null;
+            if (r.item === 'milk') sale.bottleSize = sale.bottleSize || bottleSize(); else delete sale.bottleSize;
+          }
+        }
         if (App.route.tab === 'calendar') Cal.sel = r.date;
       },
       onDelete: existing ? () => { Store.state.reservations = Store.state.reservations.filter(r => r.id !== existing.id); } : null
