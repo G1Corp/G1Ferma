@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ferma · Local Produce</title>
+<meta name="theme-color" content="#2e6f40">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/shop.css">
+</head>
+<body>
+<header id="top">
+  <a class="brand" href="#" data-act="home"><img src="icons/icon.svg" alt="" width="40" height="40"><span><b>Ferma</b><small data-t="market">Market</small></span></a>
+  <div class="top-end">
+    <button class="lang" data-act="lang" aria-label="Language"><span data-l="sq">SQ</span><span data-l="en">EN</span></button>
+    <button class="btn small" id="account" data-act="login"></button>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-text">
+    <span class="demo-tag" data-t="demoTag"></span>
+    <h1 data-t="heroTitle"></h1>
+    <p data-t="heroSub"></p>
+    <div class="hero-search">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" autocomplete="off">
+      <button class="btn small primary" data-act="locate"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg><span data-t="nearMe"></span></button>
+    </div>
+    <p class="hero-where" id="where"></p>
+  </div>
+  <div class="hero-art" aria-hidden="true" id="hero-art"></div>
+</section>
+
+<main id="view">
+  <div class="filters" id="filters" role="toolbar"></div>
+
+  <div class="layout">
+    <section class="list-col">
+      <div class="list-head">
+        <h2 id="count"></h2>
+        <div class="seg" role="group">
+          <button data-sort="near" class="on" data-t="sortNear"></button>
+          <button data-sort="top" data-t="sortTop"></button>
+        </div>
+      </div>
+      <div id="list" class="farm-list"></div>
+    </section>
+    <section class="map-col">
+      <div id="map" class="card"></div>
+    </section>
+  </div>
+</main>
+
+<button id="cartbar" class="cartbar" data-act="cart" hidden></button>
+
+<div id="sheet-bg" hidden data-act="close"></div>
+<div id="sheet" role="dialog" aria-modal="true" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="js/farms.js"></script>
+<script src="js/shop.js"></script>
+</body>
+</html>

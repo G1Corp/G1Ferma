@@ -15,6 +15,7 @@ G1Ferma/
 │   ├── js/actions.js       NEW — actions → Ferma records (Person 4)
 │   └── js/sync.js          NEW — login and sync with Supabase (Person 5)
 ├── base-template/          the original Ferma app, kept as a reference: don't edit
+├── customer-template/      the customer side (map, farms, orders): frontend only, not connected yet — see its README
 ├── supabase/               the tables and access rules (.sql) (Person 5)
 ├── n8n/                    workflow exports (.json) (Person 2)
 ├── prompts/                the AI prompt and output schema (Person 3)
