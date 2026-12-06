@@ -33,11 +33,16 @@ jobs:
         uses: actions/checkout@v4
       - name: Setup Pages
         uses: actions/configure-pages@v5
+      # the farm app at the site root, the customer shop under /customer-template/
+      - name: Collect site
+        run: |
+          mkdir _site
+          cp -r G1Ferma_app/. _site/
+          cp -r customer-template _site/customer-template
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload entire repository
-          path: 'G1Ferma_app'
+          path: '_site'
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
