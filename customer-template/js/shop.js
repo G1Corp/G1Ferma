@@ -1,5 +1,6 @@
-/* Ferma Market - customer template. Frontend only: farms come from farms.js, the login and orders stay in this browser.
-   Where the backend plugs in: search for "BACKEND" in this file, and see ../README.md. */
+/* Ferma Market - the customer side. Farms published in the farmer app come from Supabase (js/backend.js);
+   the example farms in js/farms.js are shown next to them. Without Supabase (or before supabase-customer.sql
+   is run) the page still works with the example farms, a demo login, and orders kept in this browser. */
 'use strict';
 
 // ---------------------------------------------------------------- words [English, Shqip]
@@ -66,13 +67,58 @@ const W = {
   locating: ['Finding where you are…', 'Po gjej ku je…'],
   locDenied: ['Location not shared: showing Tetovo', 'Vendndodhja nuk u nda: po shfaqet Tetova'],
   tooFar: ['The demo farms are around Tetovo: showing Tetovo', 'Fermat demo janë rreth Tetovës: po shfaqet Tetova'],
-  close: ['Close', 'Mbyll']
+  close: ['Close', 'Mbyll'],
+  // real farms, accounts and locations
+  liveTag: ['Farms near Tetovo', 'Ferma rreth Tetovës'],
+  example: ['Example', 'Shembull'],
+  exampleNote: ['An example farm: orders to it are not sent anywhere.', 'Fermë shembull: porositë për të nuk dërgohen askund.'],
+  newFarm: ['New', 'E re'],
+  change: ['Change', 'Ndrysho'],
+  whereTitle: ['Where are you?', 'Ku je?'],
+  whereText: ['Move the map so the pin is on your home. Farms are sorted by distance from here, and deliveries come here.',
+              'Lëviz hartën që kunja të jetë te shtëpia jote. Fermat renditen sipas largësisë nga këtu, dhe dërgesat vijnë këtu.'],
+  useMine: ['Use my location', 'Përdor vendndodhjen time'],
+  village: ['Village or town', 'Fshati ose qyteti'],
+  villagePh: ['e.g. Tetovo', 'p.sh. Tetovë'],
+  address: ['Street and number (for delivery)', 'Rruga dhe numri (për dërgesë)'],
+  addressPh: ['e.g. Rr. Ilindenska 12', 'p.sh. Rr. Ilindenska 12'],
+  saveLoc: ['Save location', 'Ruaj vendndodhjen'],
+  locSaved: ['Location saved', 'Vendndodhja u ruajt'],
+  myPlace: ['your place', 'vendi yt'],
+  location: ['Your location', 'Vendndodhja jote'],
+  noLocation: ['Not set yet', 'Ende pa caktuar'],
+  deliverTo: ['Deliver to', 'Dërgo te'],
+  addAddress: ['Add your address for delivery', 'Shto adresën për dërgesë'],
+  listView: ['List', 'Lista'], mapView: ['Map', 'Harta'],
+  directions: ['Directions', 'Udhëzime'],
+  st_requested: ['Waiting for the farmer', 'Në pritje të fermerit'],
+  st_accepted: ['Accepted', 'U pranua'],
+  st_declined: ['Declined', 'U refuzua'],
+  st_done: ['Picked up', 'U mor'],
+  st_cancelled: ['Cancelled', 'U anulua'],
+  cancel: ['Cancel', 'Anulo'],
+  cancelAsk: ['Cancel this order request?', 'Ta anulosh këtë kërkesë?'],
+  rate: ['Rate the farm', 'Vlerëso fermën'],
+  rateTitle: ['How was %s?', 'Si ishte %s?'],
+  rateBody: ['A few words for other customers (optional)', 'Disa fjalë për blerësit e tjerë (s\'është e detyrueshme)'],
+  rateSend: ['Send', 'Dërgo'],
+  thanks: ['Thank you!', 'Faleminderit!'],
+  noReviews: ['No reviews yet. Be the first after your order.', 'Ende pa vlerësime. Bëhu i pari pas porosisë.'],
+  checkEmail: ['Open the email we sent to %s, then log in.', 'Hap emailin që të dërguam te %s, pastaj hyr.'],
+  errLogin: ['Wrong email or password.', 'Email ose fjalëkalim i gabuar.'],
+  errExists: ['This email already has an account. Log in instead.', 'Ky email ka llogari. Hyr me të.'],
+  errShort: ['The password needs at least 6 characters.', 'Fjalëkalimi duhet të ketë të paktën 6 shenja.'],
+  errNet: ['No internet. Try again.', 'Nuk ka internet. Provo përsëri.'],
+  errOther: ['Something went wrong: %s', 'Diçka shkoi keq: %s'],
+  sentReal: ['%s gets it in the Ferma app now. You\'ll see their answer under My orders.', '%s e merr tani në aplikacionin Ferma. Përgjigjen e sheh te Porositë e mia.'],
+  demoLoginNote: ['Example farms only: the login stays in this browser.', 'Vetëm ferma shembull: hyrja mbetet në këtë shfletues.']
 };
 
 const st = {
   lang: localStorage.getItem('fm.lang') || 'en',
   type: 'all', q: '', sort: 'near',
-  home: { lat: DEFAULT_HOME.lat, lng: DEFAULT_HOME.lng, mine: false },
+  home: JSON.parse(localStorage.getItem('fm.home') || 'null') || { lat: DEFAULT_HOME.lat, lng: DEFAULT_HOME.lng, mine: false },
+  view: 'list',                               // phone: list or map
   cart: { farmId: null, items: {} },          // items: productId -> qty
   ship: 'pickup', day: 0,
   user: JSON.parse(localStorage.getItem('fm.user') || 'null'),
@@ -86,8 +132,12 @@ const t = (k, ...a) => { let s = (W[k] || [k, k])[L1()]; a.forEach(x => { s = s.
 const tx = o => (o && typeof o === 'object' ? o[st.lang] : o);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = n => `${Math.round(n).toLocaleString('de-DE')} ${t('den')}`;
-// BACKEND 1: FARMS (js/farms.js) becomes the published farms + their listings from Supabase, loaded once at start.
+// FARMS: the real farms from Supabase first, then the example farms (js/farms.js); see start() at the end
 const byId = id => FARMS.find(f => f.id === id);
+const fee = f => (f.real ? f.deliveryFee : 100);
+const real = () => Backend.on && Backend.ready;          // accounts and orders go to Supabase
+const ratingHtml = (f, long) => (f.reviews ? `<span class="rating">${ic('star')}${f.rating.toFixed(1)}${long ? '' : ` <small>(${f.reviews})</small>`}</span>`
+  : `<span class="rating new">${t('newFarm')}</span>`);
 
 // ---------------------------------------------------------------- icons (24px stroke, same style as the farm app)
 const IC = {
@@ -108,13 +158,17 @@ const IC = {
   check: '<path d="m5 12 5 5 9-10"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
-  nav: '<path d="M3 11 21 3l-8 18-2-8z"/>'
+  nav: '<path d="M3 11 21 3l-8 18-2-8z"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
+  map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>'
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 
 // ---------------------------------------------------------------- drawn pictures (no photos needed for the demo)
 function farmArt(f) {
-  const a = f.art, [h1, h2] = a.hills, id = 'g' + f.id;
+  if (f.photo) return `<img src="${esc(f.photo)}" alt="" loading="lazy" decoding="async">`;
+  const a = f.art || { sky: '#cfe6f5', hills: ['#7fb069', '#5a8f4e'], building: 'barn', roof: '#b5523b', extra: 'cows' };
+  const [h1, h2] = a.hills, id = 'g' + String(f.id).replace(/[^\w-]/g, '');
   let b = '';
   if (a.building === 'barn') b = `
     <rect x="132" y="70" width="70" height="48" fill="${a.roof}"/>
@@ -149,8 +203,11 @@ function farmArt(f) {
   </svg>`;
 }
 
-// The big dairy picture in the banner: the Ferma cow, a milk bottle, cheese and eggs.
+// The banner picture: a market day under Sharr (generated with Gemini), the Ferma cow drawing as a fallback.
 function heroArt() {
+  return `<figure class="hero-photo"><img src="img/hero.jpg" alt="" decoding="async" onerror="this.parentNode.outerHTML=heroCow()"></figure>`;
+}
+function heroCow() {
   return `<svg viewBox="0 0 440 320">
     <circle cx="214" cy="160" r="150" fill="rgba(243,230,196,.14)"/>
     <circle cx="214" cy="160" r="112" fill="rgba(243,230,196,.12)"/>
@@ -194,18 +251,21 @@ function km(a, b) {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
+const logoHtml = f => (f.logo ? `<img class="logo" src="${esc(f.logo)}" alt="">` : '');
 const fmtKm = d => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1).replace('.', st.lang === 'en' ? '.' : ',')} km`);
 
 function matches(f) {
   if (st.type !== 'all' && !f.products.some(p => p.type === st.type)) return false;
   const q = st.q.trim().toLowerCase();
   if (!q) return true;
-  const hay = [f.name, f.village, ...f.products.flatMap(p => [p.name.en, p.name.sq, TYPES[p.type].en, TYPES[p.type].sq])].join(' ').toLowerCase();
+  const hay = [f.name, f.village, ...f.products.flatMap(p => [tx(p.name), typeof p.name === 'object' ? p.name.en : '', TYPES[p.type].en, TYPES[p.type].sq])].join(' ').toLowerCase();
   return hay.includes(q);
 }
 function visibleFarms() {
   const out = FARMS.filter(matches).map(f => ({ f, d: km(st.home, f) }));
   out.sort((a, b) => (st.sort === 'top' ? b.f.rating - a.f.rating || a.d - b.d : a.d - b.d));
+  // real farms before the examples at the same distance band, so they are never buried
+  if (st.sort === 'near') out.sort((a, b) => (b.f.real ? 1 : 0) - (a.f.real ? 1 : 0) || a.d - b.d);
   return out;
 }
 
@@ -215,13 +275,20 @@ function renderStatic() {
   document.querySelectorAll('[data-t]').forEach(el => { el.innerHTML = t(el.dataset.t); });
   document.querySelectorAll('.lang [data-l]').forEach(el => el.classList.toggle('on', el.dataset.l === st.lang));
   $('#q').placeholder = t('search');
+  $('.demo-tag').textContent = FARMS.some(f => f.real) ? t('liveTag') : t('demoTag');
+  document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === st.view));
+  document.body.dataset.view = st.view;
   $('#account').innerHTML = st.user
     ? `<span class="avatar">${esc(st.user.name.trim()[0] || '?').toUpperCase()}</span>${esc(st.user.name.split(' ')[0])}`
     : `${ic('user')}${t('login')}`;
   renderWhere();
 }
+function homeName() {
+  if (st.home.village) return esc(st.home.village);
+  return st.home.mine ? t(st.home.set ? 'myPlace' : 'you') : esc(DEFAULT_HOME[st.lang]);
+}
 function renderWhere() {
-  $('#where').innerHTML = `${ic('pin')} ${t('showingNear')} <b>${st.home.mine ? t('you') : esc(DEFAULT_HOME[st.lang])}</b>`;
+  $('#where').innerHTML = `${ic('pin')} ${t('showingNear')} <b>${homeName()}</b> <button class="linkbtn" data-act="where">${t('change')}</button>`;
 }
 
 function renderFilters() {
@@ -245,10 +312,10 @@ function renderList() {
   $('#list').innerHTML = rows.length ? rows.map(({ f, d }) => {
     const types = [...new Set(f.products.map(p => p.type))];
     return `<button class="farm${st.sel === f.id ? ' on' : ''}" data-farm="${f.id}">
-      <div class="farm-art">${farmArt(f)}</div>
+      <div class="farm-art">${farmArt(f)}${logoHtml(f)}</div>
       <div class="farm-main">
-        <div class="farm-top"><span class="farm-name">${esc(f.name)}</span>
-          <span class="rating">${ic('star')}${f.rating.toFixed(1)} <small>(${f.reviews})</small></span></div>
+        <div class="farm-top"><span class="farm-name">${esc(f.name)}${f.real ? '' : ` <span class="ex-tag">${t('example')}</span>`}</span>
+          ${ratingHtml(f)}</div>
         <div class="farm-sub"><span>${ic('pin')}${esc(f.village)} · ${fmtKm(d)}</span><span>${ic(f.delivers ? 'truck' : 'clock')}${t(f.delivers ? 'delivers' : 'pickupOnly')}</span></div>
         <div class="farm-tags">${types.map(k => `<span class="badge tbadge" style="--c:${TYPES[k].c}">${ic(TYPES[k].icon)}${esc(TYPES[k][st.lang])}</span>`).join('')}</div>
         <div class="farm-from">${cheapest(f)}</div>
@@ -267,18 +334,21 @@ function initMap() {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
   }).addTo(map);
   map.on('zoomend moveend', placeLabels);
-  FARMS.forEach(f => {
+  addPins();
+  placeMe();
+}
+function addPins() {
+  FARMS.filter(f => !pins[f.id]).forEach(f => {
     const icon = L.divIcon({ className: 'pin-wrap', iconSize: [0, 0], iconAnchor: [0, 0], html: '' });
     const m = L.marker([f.lat, f.lng], { icon, keyboard: true, title: f.name, riseOnHover: true });
     m.on('click', () => openFarm(f.id));
     m.on('mouseover', () => highlight(f.id, false));
     pins[f.id] = m;
   });
-  placeMe();
 }
 function pinHtml(f) {
   const main = st.type !== 'all' ? st.type : f.products[0].type;
-  return `<div class="pin${st.sel === f.id ? ' on' : ''}"><span class="pin-head">${ic(TYPES[main].icon)}</span><span class="pin-label">${esc(f.name)} <small>★ ${f.rating.toFixed(1)}</small></span></div>`;
+  return `<div class="pin${st.sel === f.id ? ' on' : ''}${f.real ? ' real' : ''}"><span class="pin-head">${f.logo ? `<img src="${esc(f.logo)}" alt="">` : ic(TYPES[main].icon)}</span><span class="pin-label">${esc(f.name)} <small>${f.reviews ? '★ ' + f.rating.toFixed(1) : t('newFarm')}</small></span></div>`;
 }
 function renderPins(rows, fit = false) {
   const show = new Set(rows.map(r => r.f.id));
@@ -328,17 +398,58 @@ function highlight(id, pan) {
   if (pan) { const f = byId(id); map.panTo([f.lat, f.lng]); }
 }
 
-function locate() {
+function gps(ok) {
   if (!navigator.geolocation) return toast(t('locDenied'));
   toast(t('locating'));
-  navigator.geolocation.getCurrentPosition(pos => {
-    const me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+  navigator.geolocation.getCurrentPosition(pos => ok({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+    () => toast(t('locDenied')), { enableHighAccuracy: true, timeout: 10000, maximumAge: 120000 });
+}
+function locate() {
+  gps(me => {
     const nearest = Math.min(...FARMS.map(f => km(me, f)));
     if (nearest > 80) { toast(t('tooFar')); return; }
-    st.home = { ...me, mine: true };
-    st.sort = 'near';
-    placeMe(); renderWhere(); renderList(); fitMap(visibleFarms());
-  }, () => toast(t('locDenied')), { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+    setHome({ ...me, mine: true }, false);
+  });
+}
+// the place farms are measured from; save = also keep it (account or this browser)
+function setHome(h, save) {
+  st.home = { ...st.home, ...h };
+  if (save) {
+    st.home.set = true;
+    localStorage.setItem('fm.home', JSON.stringify(st.home));
+    if (st.user && st.user.real) Backend.saveProfile({ village: st.home.village || '', address: st.home.address || '', lat: st.home.lat, lng: st.home.lng })
+      .catch(e => toast(t('errOther', e.message)));
+  }
+  st.sort = 'near';
+  placeMe(); renderWhere(); renderList(); fitMap(visibleFarms());
+}
+let pickMap;
+function openWhere(after) {
+  st.sheet = { kind: 'where', after };
+  const h = st.home;
+  openSheet(`<form class="sheet-body" id="where-form" novalidate>
+    <h2 class="sheet-title">${t('whereTitle')}</h2>
+    <p class="muted">${t('whereText')}</p>
+    <div class="pick card"><div id="pickmap"></div><span class="pick-pin">${ic('pin')}</span></div>
+    <button type="button" class="btn" data-act="pick-gps">${ic('nav')}${t('useMine')}</button>
+    <label class="field">${t('village')}<input name="village" value="${esc(h.village || '')}" placeholder="${t('villagePh')}" autocomplete="address-level2"></label>
+    <label class="field">${t('address')}<input name="address" value="${esc(h.address || '')}" placeholder="${t('addressPh')}" autocomplete="street-address"></label>
+    <button class="btn primary big" type="submit">${t('saveLoc')}</button>
+  </form>`);
+  if (pickMap) { pickMap.remove(); pickMap = null; }
+  pickMap = L.map('pickmap', { zoomControl: true, attributionControl: false }).setView([h.lat, h.lng], h.set || h.mine ? 15 : 12);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'tiles' }).addTo(pickMap);
+  setTimeout(() => pickMap && pickMap.invalidateSize(), 60);
+}
+function saveWhere(form) {
+  const fd = new FormData(form), c = pickMap.getCenter();
+  setHome({ lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6), mine: true,
+    village: (fd.get('village') || '').trim(), address: (fd.get('address') || '').trim() }, true);
+  toast(t('locSaved'));
+  const after = st.sheet && st.sheet.after;
+  if (after === 'cart') return openCart();
+  if (after === 'account') return openAccount();
+  closeSheet();
 }
 
 // ---------------------------------------------------------------- sheet
@@ -363,6 +474,7 @@ const REVIEWS = [
 
 function openFarm(id) {
   const f = byId(id);
+  if (!f) return;
   highlight(id, true);
   st.sheet = { kind: 'farm', id };
   const d = km(st.home, f);
@@ -372,23 +484,33 @@ function openFarm(id) {
     <div class="fp-art">${farmArt(f)}</div>
     <div class="sheet-body">
       <div class="fp-head">
+        ${f.logo ? `<img class="fp-logo" src="${esc(f.logo)}" alt="">` : ''}
         <h2>${esc(f.name)}</h2>
         <div class="fp-facts">
-          <span class="badge gray"><span class="rating">${ic('star')}${f.rating.toFixed(1)}</span>&nbsp;· ${f.reviews} ${t('reviewsN')}</span>
+          <span class="badge gray">${ratingHtml(f, true)}${f.reviews ? `&nbsp;· ${f.reviews} ${t('reviewsN')}` : ''}</span>
           <span class="badge gray">${ic('pin')}${esc(f.village)} · ${fmtKm(d)} ${t('away')}</span>
           <span class="badge">${ic(f.delivers ? 'truck' : 'clock')}${t(f.delivers ? 'delivers' : 'pickupOnly')}</span>
         </div>
       </div>
       <p class="fp-about">${esc(tx(f.about))}</p>
-      <p class="note">${ic('clock')}<span>${esc(tx(f.pickup))} · ${t('since')} ${f.since}</span></p>
+      ${f.pickup || f.since ? `<p class="note">${ic('clock')}<span>${[esc(tx(f.pickup)), f.since ? `${t('since')} ${f.since}` : ''].filter(Boolean).join(' · ')}</span></p>` : ''}
+      <p class="note">${ic('pin')}<span>${esc([f.address, f.village].filter(Boolean).join(', '))} · <a href="https://www.openstreetmap.org/directions?route=${st.home.lat},${st.home.lng};${f.lat},${f.lng}" target="_blank" rel="noopener">${t('directions')}</a></span></p>
+      ${f.real ? '' : `<p class="note">${ic('info')}<span>${t('exampleNote')}</span></p>`}
       ${other ? `<p class="note">${ic('info')}<span>${t('otherFarm', esc(other.name))}</span></p>` : ''}
       <h3 class="section-title">${t('products')}</h3>
       <div class="prods card">${prods.map(p => prodRow(f, p)).join('')}</div>
       <h3 class="section-title">${t('reviews')}</h3>
-      <div class="reviews">${REVIEWS.slice(0, 2 + (f.reviews > 40)).map(r => `
-        <div class="review card"><div class="review-top"><b>${r.n}</b><span class="stars">${'★'.repeat(r.s)}${'☆'.repeat(5 - r.s)}</span></div><p>${esc(r[st.lang])}</p></div>`).join('')}
-      </div>
+      <div class="reviews" id="reviews">${f.real ? reviewsHtml(st.revCache[f.id]) : reviewsHtml(REVIEWS.slice(0, 2 + (f.reviews > 40)).map(r => ({ n: r.n, stars: r.s, body: r[st.lang] })))}</div>
     </div>`);
+  if (f.real && !st.revCache[f.id]) Backend.reviews(f.id).then(r => {
+    st.revCache[f.id] = r;
+    if (st.sheet && st.sheet.kind === 'farm' && st.sheet.id === id && $('#reviews')) $('#reviews').innerHTML = reviewsHtml(r);
+  });
+}
+function reviewsHtml(list) {
+  if (!list) return '';
+  if (!list.length) return `<p class="muted">${t('noReviews')}</p>`;
+  return list.map(r => `<div class="review card"><div class="review-top"><b>${esc(r.n || new Date(r.created_at).toLocaleDateString(st.lang === 'en' ? 'en-GB' : 'sq'))}</b><span class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)}</span></div>${r.body ? `<p>${esc(r.body)}</p>` : ''}</div>`).join('');
 }
 function prodRow(f, p) {
   const ty = TYPES[p.type];
@@ -419,7 +541,7 @@ function cartLines() {
   const f = byId(st.cart.farmId);
   if (!f) return { f: null, lines: [], sum: 0, n: 0 };
   const lines = Object.entries(st.cart.items).map(([pid, q]) => ({ p: f.products.find(p => p.id === pid), q }));
-  const sum = lines.reduce((s, l) => s + l.p.price * l.q, 0) + (st.ship === 'delivery' ? 100 : 0);
+  const sum = lines.reduce((s, l) => s + l.p.price * l.q, 0) + (st.ship === 'delivery' ? fee(f) : 0);
   return { f, lines, sum, n: lines.reduce((s, l) => s + l.q, 0) };
 }
 function renderCartBar() {
@@ -448,34 +570,53 @@ function openCart() {
     <h3 class="section-title">${t('howGet')}</h3>
     <div class="opts">
       <button class="opt${st.ship === 'pickup' ? ' on' : ''}" data-ship="pickup"><b>${t('pickup')}</b><small>${esc(tx(c.f.pickup))}</small></button>
-      <button class="opt${st.ship === 'delivery' ? ' on' : ''}" data-ship="delivery" ${c.f.delivers ? '' : 'disabled'}><b>${t('delivery')}</b><small>${t(c.f.delivers ? 'deliveryFee' : 'deliveryNo')}</small></button>
+      <button class="opt${st.ship === 'delivery' ? ' on' : ''}" data-ship="delivery" ${c.f.delivers ? '' : 'disabled'}><b>${t('delivery')}</b><small>${c.f.delivers ? (fee(c.f) ? '+' + money(fee(c.f)) : '') : t('deliveryNo')}</small></button>
     </div>
+    ${st.ship === 'delivery' ? `<button class="where-row card" data-act="where-cart">${ic('pin')}<span><small>${t('deliverTo')}</small><b>${st.home.set && (st.home.address || st.home.village) ? esc([st.home.address, st.home.village].filter(Boolean).join(', ')) : t('addAddress')}</b></span><span class="linkbtn">${t('change')}</span></button>` : ''}
     <h3 class="section-title">${t('when')}</h3>
     <div class="days">${[0, 1, 2, 3, 4, 5].map(i => { const [a, b] = dayLabel(i); return `<button class="day${st.day === i ? ' on' : ''}" data-day="${i}"><small>${esc(a)}</small>${b}</button>`; }).join('')}</div>
     <div class="sum"><span>${t('total')}</span><span>${money(c.sum)}</span></div>
-    <p class="note">${ic('info')}<span>${t('payNote')}</span></p>
+    <p class="note">${ic('info')}<span>${t(c.f.real ? 'payNote' : 'exampleNote')}</span></p>
     <button class="btn primary big" data-act="send">${t('send')}</button>
   </div>`);
 }
-// BACKEND 3: send the order with supabase.rpc('place_order', ...) instead of keeping it in localStorage.
-function sendOrder() {
+// Real farm: place_order() in Supabase (it reads the prices itself). Example farm: kept in this browser.
+async function sendOrder() {
   if (!st.user) { toast(t('loginFirst')); return openLogin('cart'); }
   const c = cartLines();
-  st.orders.unshift({ farm: c.f.name, n: c.n, sum: c.sum, day: dayLabel(st.day).join(' '), at: Date.now() });
-  localStorage.setItem('fm.orders', JSON.stringify(st.orders.slice(0, 20)));
+  if (c.f.real) {
+    if (!st.user.real) { toast(t('loginFirst')); return openLogin('cart'); }
+    if (st.ship === 'delivery' && !(st.home.set && (st.home.address || st.home.village))) { toast(t('addAddress')); return openWhere('cart'); }
+    const d = new Date(); d.setDate(d.getDate() + st.day);
+    const btn = $('[data-act="send"]'); if (btn) btn.disabled = true;
+    try {
+      await Backend.placeOrder({ farmId: c.f.id, items: c.lines.map(l => ({ listing_id: l.p.id, qty: l.q })), ship: st.ship, day: d.toLocaleDateString('sv') });
+    } catch (e) { if (btn) btn.disabled = false; return toast(errText(e)); }
+  } else {
+    st.orders.unshift({ farm: c.f.name, n: c.n, sum: c.sum, day: dayLabel(st.day).join(' '), at: Date.now() });
+    localStorage.setItem('fm.orders', JSON.stringify(st.orders.slice(0, 20)));
+  }
   st.cart = { farmId: null, items: {} };
   renderCartBar();
   st.sheet = { kind: 'sent' };
   openSheet(`<div class="sheet-body center">
     <div class="done-ic">${ic('check')}</div>
     <h2 class="sheet-title" style="padding:0">${t('sentTitle')}</h2>
-    <p class="muted">${t('sentText', esc(c.f.name))}</p>
-    <p class="note" style="justify-content:center">${ic('info')}<span>${t('demoNote')}</span></p>
+    <p class="muted">${t(c.f.real ? 'sentReal' : 'sentText', esc(c.f.name))}</p>
+    ${c.f.real ? '' : `<p class="note" style="justify-content:center">${ic('info')}<span>${t('exampleNote')}</span></p>`}
     <button class="btn primary big" data-act="close">${t('ok')}</button>
   </div>`);
 }
 
-// ---------------------------------------------------------------- demo login
+// ---------------------------------------------------------------- login (Supabase when the customer tables exist, else a demo login)
+function errText(e) {
+  const m = String((e && e.message) || e || '');
+  if (/invalid login|invalid credentials/i.test(m)) return t('errLogin');
+  if (/already registered|already exists/i.test(m)) return t('errExists');
+  if (/at least 6|password should/i.test(m)) return t('errShort');
+  if (/failed to fetch|network|load failed/i.test(m)) return t('errNet');
+  return t('errOther', m);
+}
 function openLogin(after, mode = 'login') {
   st.sheet = { kind: 'login', after, mode };
   openSheet(`<form class="sheet-body" id="login-form" novalidate>
@@ -484,18 +625,43 @@ function openLogin(after, mode = 'login') {
     ${mode === 'signup' ? `<label class="field">${t('name')}<input name="name" autocomplete="name"></label>` : ''}
     <label class="field">${t('email')}<input name="email" type="email" autocomplete="email"></label>
     ${mode === 'signup' ? `<label class="field">${t('phone')}<input name="phone" type="tel" autocomplete="tel"></label>` : ''}
-    <label class="field">${t('password')}<input name="password" type="password" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}"></label>
+    <label class="field">${t('password')}<input name="password" type="password" minlength="6" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}"></label>
     <button class="btn primary big" type="submit">${t(mode === 'signup' ? 'signup' : 'login')}</button>
-    <p class="note">${ic('info')}<span>${t('loginNote')}</span></p>
+    ${real() ? '' : `<p class="note">${ic('info')}<span>${t('demoLoginNote')}</span></p>`}
   </form>`);
   $('#login-form input').focus();
 }
-// BACKEND 2: log in / sign up with supabase.auth (signInWithPassword / signUp) instead of this demo login.
-function doLogin(form) {
+function userFromBackend() {
+  const p = Backend.profile || {};
+  st.user = { real: true, name: p.name || Backend.user.email.split('@')[0], email: Backend.user.email, phone: p.phone || '' };
+  if (p.lat != null && p.lng != null) {   // the account's location wins over this browser's
+    st.home = { lat: p.lat, lng: p.lng, mine: true, set: true, village: p.village || '', address: p.address || '' };
+    localStorage.setItem('fm.home', JSON.stringify(st.home));
+  }
+}
+async function doLogin(form) {
   const fd = new FormData(form);
   const email = (fd.get('email') || '').trim();
   const name = (fd.get('name') || '').trim() || email.split('@')[0];
   if (!email || !name) return toast(t('needName'));
+  if (real()) {
+    const mode = st.sheet.mode, password = fd.get('password') || '', phone = (fd.get('phone') || '').trim();
+    const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
+    try {
+      if (mode === 'signup') {
+        const r = await Backend.signUp({ email, password, name: name.charAt(0).toUpperCase() + name.slice(1), phone });
+        if (r.needsConfirm) { btn.disabled = false; st.sheet.mode = 'login'; rerenderSheet(); return toast(t('checkEmail', email)); }
+        // keep a location already chosen in this browser
+        if (st.home.set) await Backend.saveProfile({ village: st.home.village || '', address: st.home.address || '', lat: st.home.lat, lng: st.home.lng });
+      } else await Backend.signIn(email, password);
+    } catch (e) { btn.disabled = false; return toast(errText(e)); }
+    const after = st.sheet && st.sheet.after;
+    userFromBackend(); renderStatic(); renderList();
+    toast(t('hi', st.user.name));
+    if (!st.home.set) return openWhere(after === 'cart' ? 'cart' : null);   // new account: where are you?
+    if (after === 'cart') return openCart();
+    return closeSheet();
+  }
   st.user = { name: name.charAt(0).toUpperCase() + name.slice(1), email };   // the password is never kept
   localStorage.setItem('fm.user', JSON.stringify(st.user));
   renderStatic();
@@ -503,20 +669,53 @@ function doLogin(form) {
   closeSheet();
   toast(t('hi', st.user.name));
 }
-// BACKEND 4: "My orders" reads the customer's orders (with their status) from Supabase.
 function openAccount() {
   if (!st.user) return openLogin();
   st.sheet = { kind: 'account' };
+  const h = st.home, where = h.set ? [h.address, h.village].filter(Boolean).join(', ') || `${h.lat.toFixed(4)}, ${h.lng.toFixed(4)}` : t('noLocation');
+  const local = st.orders.map(o => ({ farm: o.farm, n: o.n, sum: o.sum, day: o.day, status: 'requested' }));
   openSheet(`<div class="sheet-body">
     <h2 class="sheet-title">${t('hi', esc(st.user.name))}</h2>
     <p class="muted">${esc(st.user.email)}</p>
+    <button class="where-row card" data-act="where-account">${ic('pin')}<span><small>${t('location')}</small><b>${esc(where)}</b></span><span class="linkbtn">${t('change')}</span></button>
     <h3 class="section-title">${t('myOrders')}</h3>
-    ${st.orders.length ? `<div class="lines card">${st.orders.map(o => `
-      <div class="line"><span class="line-main"><b>${esc(o.farm)}</b><small>${o.n} × · ${esc(o.day)}</small></span>
-      <span class="badge" style="background:#fdecc8;color:#7a4d00">${t('waiting')}</span><span class="price">${money(o.sum)}</span></div>`).join('')}</div>`
-      : `<p class="muted">${t('noOrders')}</p>`}
+    <div id="orders">${st.user.real ? '<p class="muted">…</p>' : ordersHtml(local)}</div>
     <button class="btn" data-act="logout">${t('logout')}</button>
   </div>`);
+  if (st.user.real) Backend.myOrders().then(rows => {
+    st.myOrders = rows.map(o => ({ id: o.id, farmId: o.farm_id, farm: (byId(o.farm_id) || {}).name || '—', status: o.status, sum: Number(o.total),
+      n: (o.order_items || []).reduce((a, i) => a + Number(i.qty), 0),
+      day: new Date(o.day + 'T12:00').toLocaleDateString(st.lang === 'en' ? 'en-GB' : 'sq', { weekday: 'short', day: 'numeric', month: 'short' }),
+      items: (o.order_items || []).map(i => `${Number(i.qty)} × ${i.name}`).join(', ') }));
+    if (st.sheet && st.sheet.kind === 'account') $('#orders').innerHTML = ordersHtml(st.myOrders.concat(local));
+  }).catch(e => { if ($('#orders')) $('#orders').innerHTML = `<p class="muted">${esc(errText(e))}</p>`; });
+}
+const ST_STYLE = { requested: 'background:#fdecc8;color:#7a4d00', accepted: '', declined: 'background:#fde3e0;color:#9b2c22', done: '', cancelled: 'background:#ecebe6;color:var(--ink2)' };
+function ordersHtml(list) {
+  if (!list.length) return `<p class="muted">${t('noOrders')}</p>`;
+  return `<div class="lines card">${list.map(o => `
+    <div class="line order"><span class="line-main"><b>${esc(o.farm)}</b><small>${o.items ? esc(o.items) : o.n + ' ×'} · ${esc(o.day)}</small>
+      ${o.id && o.status === 'requested' ? `<button class="linkbtn" data-cancel="${o.id}">${t('cancel')}</button>` : ''}
+      ${o.id && o.status === 'done' ? `<button class="linkbtn" data-rate="${o.id}">${ic('star')}${t('rate')}</button>` : ''}</span>
+    <span class="badge" style="${ST_STYLE[o.status] || ''}">${t('st_' + o.status)}</span><span class="price">${money(o.sum)}</span></div>`).join('')}</div>`;
+}
+function openRate(id) {
+  const o = (st.myOrders || []).find(x => x.id === id);
+  if (!o) return;
+  st.sheet = { kind: 'rate', id, stars: 5 };
+  openSheet(`<form class="sheet-body" id="rate-form">
+    <h2 class="sheet-title">${t('rateTitle', esc(o.farm))}</h2>
+    <div class="rate-stars">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-star="${n}" class="on" aria-label="${n}">★</button>`).join('')}</div>
+    <label class="field">${t('rateBody')}<textarea name="body" rows="3" maxlength="1000"></textarea></label>
+    <button class="btn primary big" type="submit">${t('rateSend')}</button>
+  </form>`);
+}
+async function sendRate(form) {
+  const o = st.myOrders.find(x => x.id === st.sheet.id);
+  try { await Backend.addReview({ orderId: o.id, farmId: o.farmId, stars: st.sheet.stars, body: new FormData(form).get('body') }); }
+  catch (e) { return toast(errText(e)); }
+  delete st.revCache[o.farmId];
+  toast(t('thanks')); openAccount();
 }
 
 // ---------------------------------------------------------------- toast
@@ -539,7 +738,7 @@ function rerenderSheet() {
 function openFarmKeepScroll(id) { const y = $('#sheet').scrollTop; openFarm(id); $('#sheet').scrollTop = y; }
 
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-act],[data-type],[data-sort],[data-farm],[data-inc],[data-dec],[data-ship],[data-day],[data-mode]');
+  const el = e.target.closest('[data-act],[data-type],[data-sort],[data-farm],[data-inc],[data-dec],[data-ship],[data-day],[data-mode],[data-view],[data-cancel],[data-rate],[data-star]');
   if (!el) return;
   const d = el.dataset;
   if (d.type) { st.type = d.type; renderFilters(); renderList(); fitMap(visibleFarms()); return; }
@@ -555,32 +754,75 @@ document.addEventListener('click', e => {
   if (d.ship) { if (!el.disabled) { st.ship = d.ship; rerenderSheet(); renderCartBar(); } return; }
   if (d.day) { st.day = +d.day; rerenderSheet(); return; }
   if (d.mode) { st.sheet.mode = d.mode; rerenderSheet(); return; }
+  if (d.view) { st.view = d.view; renderStatic(); if (st.view === 'map') setTimeout(() => { map.invalidateSize(); fitMap(visibleFarms()); }, 30); return; }
+  if (d.star) { st.sheet.stars = +d.star; document.querySelectorAll('[data-star]').forEach(b => b.classList.toggle('on', +b.dataset.star <= st.sheet.stars)); return; }
+  if (d.rate) { openRate(d.rate); return; }
+  if (d.cancel) {
+    if (!confirm(t('cancelAsk'))) return;
+    Backend.cancelOrder(d.cancel).then(openAccount).catch(err => toast(errText(err)));
+    return;
+  }
   switch (d.act) {
     case 'home': e.preventDefault(); closeSheet(); window.scrollTo({ top: 0, behavior: 'smooth' }); break;
     case 'lang':
       st.lang = st.lang === 'en' ? 'sq' : 'en'; localStorage.setItem('fm.lang', st.lang);
       renderStatic(); renderFilters(); renderList(); renderCartBar(); rerenderSheet(); break;
     case 'login': openAccount(); break;
-    case 'logout': st.user = null; localStorage.removeItem('fm.user'); renderStatic(); closeSheet(); break;
+    case 'logout':
+      if (st.user && st.user.real) Backend.signOut();
+      st.user = null; localStorage.removeItem('fm.user'); renderStatic(); closeSheet(); break;
+    case 'where': openWhere(); break;
+    case 'where-cart': openWhere('cart'); break;
+    case 'where-account': openWhere('account'); break;
+    case 'pick-gps': gps(me => pickMap && pickMap.setView([me.lat, me.lng], 16)); break;
     case 'locate': locate(); break;
     case 'cart': openCart(); break;
     case 'send': sendOrder(); break;
     case 'close': closeSheet(); break;
   }
 });
-document.addEventListener('submit', e => { if (e.target.id === 'login-form') { e.preventDefault(); doLogin(e.target); } });
+document.addEventListener('submit', e => {
+  const id = e.target.id;
+  if (id === 'login-form') { e.preventDefault(); doLogin(e.target); }
+  if (id === 'where-form') { e.preventDefault(); saveWhere(e.target); }
+  if (id === 'rate-form') { e.preventDefault(); sendRate(e.target); }
+});
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
 document.addEventListener('mouseover', e => { const c = e.target.closest('.farm'); if (c) highlight(c.dataset.farm, false); });
 $('#q').addEventListener('input', e => { st.q = e.target.value; renderList(); });
 
 // ---------------------------------------------------------------- start
-$('#hero-art').innerHTML = heroArt();
-renderStatic();
-renderFilters();
-initMap();
-renderList();
-fitMap(visibleFarms());
-renderCartBar();
-// index.html#farm=bjeshka opens that farm's page
-const hashFarm = (location.hash.match(/farm=([\w-]+)/) || [])[1];
-if (hashFarm && byId(hashFarm)) openFarm(hashFarm);
+st.revCache = {};
+// index.html#farm=<id> opens that farm's page
+function openHashFarm() {
+  const id = (location.hash.match(/farm=([\w-]+)/) || [])[1];
+  if (id && byId(id) && !st.sheet) { openFarm(id); return true; }
+  return false;
+}
+// The page is drawn straight away with the example farms; the real farms and the login are added when
+// Supabase answers (never wait for the network: offline or a slow line must still show a page).
+function start() {
+  $('#hero-art').innerHTML = heroArt();
+  FARMS = EXAMPLE_FARMS.filter(() => SHOW_EXAMPLES);
+  renderStatic();
+  renderFilters();
+  initMap();
+  renderList();
+  fitMap(visibleFarms());
+  renderCartBar();
+  openHashFarm();
+  Backend.loadFarms().then(async live => {                // null: Supabase or the customer tables not there
+    if (live && live.length) {
+      FARMS = live.concat(FARMS.filter(f => !f.real));
+      addPins(); renderStatic(); renderList(); fitMap(visibleFarms());
+      if (st.sheet && st.sheet.kind === 'farm') rerenderSheet(); else openHashFarm();
+    }
+    if (real()) {
+      localStorage.removeItem('fm.user');                  // the demo login is not used with real accounts
+      st.user = null;
+      if (await Backend.restore()) userFromBackend();
+      renderStatic(); renderList();
+    }
+  });
+}
+start();

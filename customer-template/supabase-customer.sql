@@ -5,7 +5,7 @@
 --
 -- farm_profiles  what a farm shows customers (one row per farm; the owner publishes it)
 -- listings       what a farm sells to customers, with price
--- customers      name and phone of a customer account (the account itself is Supabase Auth, like the farmers')
+-- customers      name, phone and location of a customer account (the account itself is Supabase Auth, like the farmers')
 -- orders         one order from one customer to one farm; status changes as the farmer answers
 -- order_items    the products in an order, with name and price copied at order time
 -- reviews        1–5 stars, only for an order that is done
@@ -18,13 +18,15 @@ create table public.farm_profiles (
   published    boolean not null default false,          -- customers see the farm only when true
   name         text not null default '',
   village      text not null default '',
+  address      text not null default '',               -- road / directions for pickup, shown on the farm page
   about        text not null default '',
   pickup       text not null default '',               -- e.g. "Pickup every day 16:00–19:00"
   delivers     boolean not null default false,
   delivery_fee numeric(10, 2) not null default 0 check (delivery_fee >= 0),
-  lat          double precision check (lat between -90 and 90),     -- the village, not the house
+  lat          double precision check (lat between -90 and 90),     -- where customers pick up (set on a map in the farmer app)
   lng          double precision check (lng between -180 and 180),
   photo_url    text,                                   -- public URL from the farm-photos bucket
+  logo_url     text,
   since        int,                                    -- "Farming since"
   updated_at   timestamptz not null default now()
 );
@@ -37,14 +39,20 @@ create table public.listings (
   unit     text not null default '',                   -- e.g. "1.5 L bottle", "kg", "tray of 30"
   price    numeric(10, 2) not null check (price >= 0),
   sold_out boolean not null default false,
-  active   boolean not null default true               -- hide instead of delete: old orders point here
+  active   boolean not null default true,              -- hide instead of delete: old orders point here
+  item     text,                                       -- the farmer app's item: 'milk', 'eggs' or a dairy product id (null: meat, honey…)
+  item_qty numeric(10, 2) not null default 1 check (item_qty > 0)   -- how many of that item one unit is (a tray of 30 eggs: 30)
 );
 create index listings_farm_idx on public.listings (farm_id);
 
 create table public.customers (
   user_id uuid primary key references auth.users (id) on delete cascade,
   name    text not null default '',
-  phone   text not null default ''
+  phone   text not null default '',
+  village text not null default '',                    -- where the customer is: farms nearby are measured from here
+  address text not null default '',                    -- street and number, for delivery
+  lat     double precision check (lat between -90 and 90),
+  lng     double precision check (lng between -180 and 180)
 );
 
 create table public.orders (
@@ -57,6 +65,9 @@ create table public.orders (
   day         date not null,
   total       numeric(10, 2) not null default 0,
   note        text not null default '',
+  address     text not null default '',                -- copied from the customer at order time (delivery goes here)
+  lat         double precision,
+  lng         double precision,
   created_at  timestamptz not null default now()
 );
 create index orders_farm_idx on public.orders (farm_id, status);
@@ -102,6 +113,7 @@ declare
   v_list   public.listings;
   v_qty    numeric;
   v_total  numeric := 0;
+  cust     public.customers;
 begin
   if uid is null then raise exception 'not logged in' using errcode = '28000'; end if;
 
@@ -117,8 +129,14 @@ begin
     raise exception 'empty basket' using errcode = '22023';
   end if;
 
-  insert into public.orders (farm_id, customer_id, ship, day, note)
-  values (p_farm, uid, p_ship, p_day, left(coalesce(p_note, ''), 500))
+  select * into cust from public.customers where user_id = uid;
+  if p_ship = 'delivery' and coalesce(trim(cust.address), '') = '' and cust.lat is null then
+    raise exception 'add your address for delivery' using errcode = '22023';
+  end if;
+
+  insert into public.orders (farm_id, customer_id, ship, day, note, address, lat, lng)
+  values (p_farm, uid, p_ship, p_day, left(coalesce(p_note, ''), 500),
+          concat_ws(', ', nullif(trim(cust.address), ''), nullif(trim(cust.village), '')), cust.lat, cust.lng)
   returning id into v_order;
 
   for v_item in select * from jsonb_array_elements(p_items) loop

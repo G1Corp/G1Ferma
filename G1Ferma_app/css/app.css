@@ -704,3 +704,34 @@ button.msg.me:active { background: var(--pri-d); }
 .login-lang button { background: none; border: 0; color: var(--ink3); font: inherit; font-size: 14px; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
 .login-lang button.on { color: var(--ink); font-weight: 700; background: var(--card); }
 .invite-code { font-size: 22px; letter-spacing: .14em; }
+
+/* Ferma Market (market.js, Person 1): the shop card in Settings and customer orders on Today */
+.mk-form .flabel + .fhint { margin-top: -2px; }
+.mk-switch { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 14px; border-radius: 14px; background: var(--pri-soft); font-weight: 650; }
+.mk-switch input, .mk-check input { width: 22px; height: 22px; accent-color: var(--pri); flex: none; }
+.mk-map { position: relative; height: 240px; border-radius: 14px; overflow: hidden; border: 1.5px solid #d4d0c2; background: #e8efe6; }
+#mk-map { position: absolute; inset: 0; }
+.mk-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); z-index: 500; pointer-events: none; color: var(--pri); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); }
+.mk-pin .ic { width: 44px; height: 44px; fill: #fff; }
+.mk-prods { display: flex; flex-direction: column; gap: 10px; }
+.mk-prod { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border-radius: 14px; background: #f7f5ee; }
+.mk-prod [name=name] { grid-column: 1 / -1; }
+.mk-prod .inp { min-height: 46px; font-size: 16px; padding: 8px 12px; }
+.mk-check { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.mk-prod .iconbtn { justify-self: end; color: var(--danger); }
+.mk-adds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.mk-adds .chip { color: var(--pri); border-color: color-mix(in srgb, var(--pri) 35%, white); }
+.mk-adds .chip .ic { width: 16px; height: 16px; }
+.mk-msg { padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+.mk-orders .count-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 14px; margin-left: 6px; }
+.mk-order { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; }
+.mk-order + .mk-order { border-top: 1px solid var(--line); }
+.mk-order-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mk-order-top b { font-size: 17px; }
+.mk-tel { display: inline-flex; align-items: center; gap: 4px; font-size: 14.5px; color: var(--pri); text-decoration: none; font-weight: 600; }
+.mk-tel .ic, .mk-order small .ic { width: 16px; height: 16px; vertical-align: -3px; }
+.mk-total { margin-left: auto; font-weight: 750; font-variant-numeric: tabular-nums; }
+.mk-order-items { font-weight: 550; }
+.mk-order-acts { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 4px; }
+.mk-order.new { position: relative; }
+.mk-order.new::before { content: ''; position: absolute; left: -10px; top: 14px; width: 4px; height: calc(100% - 28px); border-radius: 4px; background: var(--danger); }

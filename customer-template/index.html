@@ -3,15 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ferma · Local Produce</title>
+<title>Ferma Market · Local produce from farms near you</title>
+<meta name="description" content="Fresh milk, cheese, eggs, meat and honey from the farms around you. Order ahead and pick it up at the farm.">
 <meta name="theme-color" content="#2e6f40">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="img/logo-64.png" type="image/png">
+<link rel="apple-touch-icon" href="img/logo-180.png">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="css/shop.css">
 </head>
 <body>
 <header id="top">
-  <a class="brand" href="#" data-act="home"><img src="icons/icon.svg" alt="" width="40" height="40"><span><b>Ferma</b><small data-t="market">Market</small></span></a>
+  <a class="brand" href="#" data-act="home"><img src="img/logo.png" alt="" width="40" height="40"><span><b>Ferma</b><small data-t="market">Market</small></span></a>
   <div class="top-end">
     <button class="lang" data-act="lang" aria-label="Language"><span data-l="sq">SQ</span><span data-l="en">EN</span></button>
     <button class="btn small" id="account" data-act="login"></button>
@@ -40,7 +42,11 @@
     <section class="list-col">
       <div class="list-head">
         <h2 id="count"></h2>
-        <div class="seg" role="group">
+        <div class="seg view-seg" role="group">
+          <button data-view="list" class="on" data-t="listView"></button>
+          <button data-view="map" data-t="mapView"></button>
+        </div>
+        <div class="seg sort-seg" role="group">
           <button data-sort="near" class="on" data-t="sortNear"></button>
           <button data-sort="top" data-t="sortTop"></button>
         </div>
@@ -60,7 +66,10 @@
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/supabase.js"></script>   <!-- Supabase client, a copy of G1Ferma_app/js/vendor/supabase.js -->
+<script src="js/config.js"></script>         <!-- the public Supabase URL + key only -->
 <script src="js/farms.js"></script>
+<script src="js/backend.js"></script>
 <script src="js/shop.js"></script>
 </body>
 </html>

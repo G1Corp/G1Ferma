@@ -1,6 +1,5 @@
-/* Example farms for the customer template. Made up: not real farms, ratings or prices.
-   BACKEND 1: replace this list with farm_profiles + listings from Supabase (see ../README.md).
-   Keep the same shape, or change shop.js where it reads these fields. */
+/* Example farms for Ferma Market. Made up: not real farms, ratings or prices.
+   Real farms come from Supabase (farm_profiles + listings, published from the farmer app) and use the same shape. */
 
 // Product types used by the filter chips. c = colour from the Ferma theme.
 const TYPES = {
@@ -15,10 +14,17 @@ const TYPES = {
 // Where the map starts when the browser doesn't share a location: Tetovo centre.
 const DEFAULT_HOME = { lat: 42.0106, lng: 20.9715, en: 'Tetovo centre', sq: 'Qendra e Tetovës' };
 
-// art: picks the drawn farm picture (sky, hills, building) in shop.js farmArt()
-const FARMS = [
+// Show the example farms next to the real ones (set to false once enough real farms are published)
+const SHOW_EXAMPLES = true;
+
+// All farms on the page: real ones from Supabase (js/backend.js) + these examples. Filled by start() in shop.js.
+let FARMS = [];
+
+// Example farms. Made up, as are their ratings and prices. Photos and logos: generated with Gemini (img/farms/).
+// art: the drawn picture used when a farm has no photo (shop.js farmArt())
+const EXAMPLE_FARMS = [
   {
-    id: 'bjeshka', name: 'Ferma Bjeshka', village: 'Shipkovicë', lat: 42.0335, lng: 20.9160,
+    id: 'bjeshka', photo: 'img/farms/bjeshka.jpg', logo: 'img/farms/bjeshka-logo.jpg', name: 'Ferma Bjeshka', village: 'Shipkovicë', lat: 42.0335, lng: 20.9160,
     rating: 4.9, reviews: 63, since: 2009,
     about: { en: 'Family dairy on the slopes of Sharr. 18 cows on summer pasture; white cheese made every morning.',
              sq: 'Bulmetore familjare në shpatet e Sharrit. 18 lopë në kullotë verore; djathë i bardhë çdo mëngjes.' },
@@ -33,7 +39,7 @@ const FARMS = [
     ]
   },
   {
-    id: 'lugina', name: 'Ferma Lugina', village: 'Bogovinë', lat: 41.9235, lng: 20.9135,
+    id: 'lugina', photo: 'img/farms/lugina.jpg', logo: 'img/farms/lugina-logo.jpg', name: 'Ferma Lugina', village: 'Bogovinë', lat: 41.9235, lng: 20.9135,
     rating: 4.7, reviews: 41, since: 2015,
     about: { en: 'Cows and a big flock of free-range hens in the valley. Eggs collected twice a day.',
              sq: 'Lopë dhe një tufë e madhe pulash të lira në luginë. Vezët mblidhen dy herë në ditë.' },
@@ -47,7 +53,7 @@ const FARMS = [
     ]
   },
   {
-    id: 'sharri', name: 'Bulmeti i Sharrit', village: 'Poroj', lat: 42.0312, lng: 20.9925,
+    id: 'sharri', photo: 'img/farms/sharri.jpg', logo: 'img/farms/sharri-logo.jpg', name: 'Bulmeti i Sharrit', village: 'Poroj', lat: 42.0312, lng: 20.9925,
     rating: 4.8, reviews: 112, since: 1998,
     about: { en: 'Sheep and cow dairy known for aged kashkaval. Three generations of cheese makers.',
              sq: 'Bulmetore deleje dhe lope, e njohur për kaçkavallin e regjur. Tre breza djathëbërësish.' },
@@ -62,7 +68,7 @@ const FARMS = [
     ]
   },
   {
-    id: 'lisi', name: 'Ferma Lisi', village: 'Zhelinë', lat: 41.9805, lng: 21.0640,
+    id: 'lisi', photo: 'img/farms/lisi.jpg', logo: 'img/farms/lisi-logo.jpg', name: 'Ferma Lisi', village: 'Zhelinë', lat: 41.9805, lng: 21.0640,
     rating: 4.5, reviews: 28, since: 2012,
     about: { en: 'Grass-fed beef and lamb. Meat is cut to order after each slaughter: reserve your part early.',
              sq: 'Viç dhe qengj të ushqyer me bar. Mishi pritet sipas porosisë pas çdo therjeje: rezervoje herët.' },
@@ -77,7 +83,7 @@ const FARMS = [
     ]
   },
   {
-    id: 'mjalti', name: 'Mjalti i Malit', village: 'Tearcë', lat: 42.0770, lng: 21.0525,
+    id: 'mjalti', photo: 'img/farms/mjalti.jpg', name: 'Mjalti i Malit', village: 'Tearcë', lat: 42.0770, lng: 21.0525,
     rating: 4.9, reviews: 37, since: 2017,
     about: { en: '140 hives in the hills above Tearcë. Meadow and chestnut honey, plus eggs from our own hens.',
              sq: '140 koshere në kodrat mbi Tearcë. Mjaltë lulesh dhe gështenje, edhe vezë nga pulat tona.' },
@@ -91,7 +97,7 @@ const FARMS = [
     ]
   },
   {
-    id: 'kopshti', name: 'Kopshti i Nënës', village: 'Bërvenicë', lat: 41.9685, lng: 20.9810,
+    id: 'kopshti', photo: 'img/farms/kopshti.jpg', logo: 'img/farms/kopshti-logo.jpg', name: 'Kopshti i Nënës', village: 'Bërvenicë', lat: 41.9685, lng: 20.9810,
     rating: 4.6, reviews: 54, since: 2011,
     about: { en: 'Vegetable garden and a few cows by the Vardar. Seasonal vegetables picked the day you collect.',
              sq: 'Kopsht perimesh dhe disa lopë pranë Vardarit. Perime stinore të vjela ditën që i merr.' },
@@ -107,7 +113,7 @@ const FARMS = [
     ]
   },
   {
-    id: 'dielli', name: 'Ferma Dielli', village: 'Jegunovcë', lat: 42.0740, lng: 21.1230,
+    id: 'dielli', logo: 'img/farms/dielli-logo.jpg', name: 'Ferma Dielli', village: 'Jegunovcë', lat: 42.0740, lng: 21.1230,
     rating: 4.3, reviews: 19, since: 2020,
     about: { en: 'Young farm with 30 cows. Milk, cream and a weekly milk subscription for families.',
              sq: 'Fermë e re me 30 lopë. Qumësht, ajkë dhe abonim javor qumështi për familje.' },
@@ -121,7 +127,7 @@ const FARMS = [
     ]
   },
   {
-    id: 'gostivar', name: 'Ferma Fusha', village: 'Vrapçisht', lat: 41.8345, lng: 20.8850,
+    id: 'gostivar', photo: 'img/farms/fusha.jpg', logo: 'img/farms/fusha-logo.jpg', name: 'Ferma Fusha', village: 'Vrapçisht', lat: 41.8345, lng: 20.8850,
     rating: 4.4, reviews: 22, since: 2014,
     about: { en: 'Mixed farm on the Polog plain: eggs, chickens and beef from our own calves.',
              sq: 'Fermë e përzier në fushën e Pollogut: vezë, pula dhe mish nga viçat tanë.' },

@@ -287,3 +287,49 @@ a { color: var(--pri); }
   .hero-search .btn span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------- Real farms, photos, logos, locations (Person 1) ---------- */
+.farm-art { position: relative; }
+.farm-art > img:first-child, .fp-art > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.farm-art .logo { position: absolute; left: 6px; bottom: 6px; width: 34px; height: 34px; border-radius: 50%; background: #fff; object-fit: cover; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); border: 2px solid #fff; }
+.fp-head { position: relative; }
+.fp-logo { width: 64px; height: 64px; border-radius: 50%; background: #fff; object-fit: cover; border: 3px solid #fff; box-shadow: var(--shadow-up); margin-top: -50px; margin-bottom: 4px; position: relative; z-index: 1; }
+.ex-tag { display: inline-block; vertical-align: 2px; margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: #ecebe6; color: var(--ink3); font-size: 11.5px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.rating.new { color: var(--pri); font-size: 13.5px; font-weight: 750; background: var(--pri-soft); padding: 1px 8px; border-radius: 999px; }
+.linkbtn { color: var(--pri); font-weight: 700; font-size: inherit; padding: 2px 4px; display: inline-flex; align-items: center; gap: 4px; }
+.linkbtn .ic { width: 16px; height: 16px; }
+.hero-where .linkbtn { color: var(--cream); text-decoration: underline; text-underline-offset: 3px; }
+.where-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; width: 100%; text-align: left; }
+.where-row > .ic { color: var(--pri); }
+.where-row > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.where-row small { color: var(--ink3); font-size: 13px; }
+.where-row b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick { position: relative; height: 260px; overflow: hidden; }
+#pickmap { position: absolute; inset: 0; }
+.pick-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); z-index: 500; pointer-events: none; color: var(--pri); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); }
+.pick-pin .ic { width: 44px; height: 44px; fill: #fff; stroke-width: 2.2; }
+.pin-head img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #fff; }
+.line.order .line-main { gap: 2px; }
+.line.order .linkbtn { align-self: flex-start; padding: 2px 0; font-size: 14px; }
+.rate-stars { display: flex; gap: 6px; justify-content: center; }
+.rate-stars button { font-size: 40px; line-height: 1; color: #d9d5c8; }
+.rate-stars button.on { color: var(--star); }
+textarea { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--card); resize: vertical; }
+
+/* phone: a list / map switch instead of a map on top of the list */
+.view-seg { display: none; }
+@media (max-width: 899px) {
+  .list-head { flex-wrap: wrap; }
+  .view-seg { display: inline-flex; }
+  .map-col { order: 0; }
+  body[data-view="list"] .map-col { display: none; }
+  body[data-view="map"] .farm-list { display: none; }
+  body[data-view="map"] .sort-seg { display: none; }
+  body[data-view="map"] #map { height: calc(100vh - 230px); min-height: 360px; }
+}
+
+.hero-photo { margin: 0; aspect-ratio: 4 / 3; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); border: 4px solid rgba(243, 230, 196, .35); transform: rotate(1.5deg); }
+.hero-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hero-where { flex-wrap: wrap; row-gap: 2px; }
+.hero-where b { margin-left: -2px; }
+.brand img { border-radius: 0; object-fit: contain; }

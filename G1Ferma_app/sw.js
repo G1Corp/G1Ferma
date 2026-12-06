@@ -1,10 +1,10 @@
 /* Offline support: keeps a copy of the app files on the device.
    Change CACHE when the app files change so phones pick up the new version. */
-const CACHE = 'ferma-1.9.12';
+const CACHE = 'ferma-1.10.0';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/config.js', 'js/store.js', 'js/i18n.js', 'js/ui.js', 'js/calendar.js', 'js/animals.js', 'js/milk.js', 'js/eggs.js', 'js/dairy.js', 'js/sales.js',
-  'js/meat.js', 'js/produce.js', 'js/feed.js', 'js/finance.js', 'js/settings.js', 'js/demo.js', 'js/actions.js', 'js/chat.js', 'js/today.js', 'js/vendor/supabase.js', 'js/sync.js', 'js/login.js', 'js/app.js',
+  'js/meat.js', 'js/produce.js', 'js/feed.js', 'js/finance.js', 'js/settings.js', 'js/demo.js', 'js/actions.js', 'js/chat.js', 'js/today.js', 'js/vendor/supabase.js', 'js/sync.js', 'js/login.js', 'js/market.js', 'js/app.js',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'
 ];
 
