@@ -84,6 +84,7 @@ const W = {
   addressPh: ['e.g. Rr. Ilindenska 12', 'p.sh. Rr. Ilindenska 12'],
   saveLoc: ['Save location', 'Ruaj vendndodhjen'],
   locSaved: ['Location saved', 'Vendndodhja u ruajt'],
+  locSavedCheck: ['Location saved. Check the address, then Save.', 'Vendndodhja u ruajt. Kontrollo adresën, pastaj Ruaj.'],
   myPlace: ['your place', 'vendi yt'],
   location: ['Your location', 'Vendndodhja jote'],
   noLocation: ['Not set yet', 'Ende pa caktuar'],
@@ -412,11 +413,25 @@ function gps(ok) {
   navigator.geolocation.getCurrentPosition(pos => ok({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
     () => toast(t('locDenied')), { enableHighAccuracy: true, timeout: 10000, maximumAge: 120000 });
 }
+// village and street for a position, from OpenStreetMap (Nominatim). {} when it can't tell.
+async function placeName(lat, lng) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${lat}&lon=${lng}&accept-language=${st.lang === 'en' ? 'en' : 'sq'}`);
+    if (!r.ok) return {};
+    const a = (await r.json()).address || {};
+    return { village: a.village || a.town || a.city || a.hamlet || a.suburb || a.municipality || '',
+      address: [a.road, a.house_number].filter(Boolean).join(' ') };
+  } catch (e) { return {}; }
+}
+// "Near me": the phone's position becomes the saved location (account or this browser), with its village and street
 function locate() {
-  gps(me => {
+  gps(async me => {
     const nearest = Math.min(...FARMS.map(f => km(me, f)));
-    if (nearest > 80) { toast(t('tooFar')); return; }
-    setHome({ ...me, mine: true }, false);
+    if (FARMS.length && nearest > 80) { toast(t('tooFar')); return; }
+    setHome({ ...me, mine: true, village: '', address: '' }, true);
+    toast(t('locSaved'));
+    const n = await placeName(me.lat, me.lng);
+    if (n.village || n.address) setHome(n, true);
   });
 }
 // the place farms are measured from; save = also keep it (account or this browser)
@@ -580,7 +595,7 @@ function openCart() {
       <button class="opt${st.ship === 'pickup' ? ' on' : ''}" data-ship="pickup"><b>${t('pickup')}</b><small>${esc(tx(c.f.pickup))}</small></button>
       <button class="opt${st.ship === 'delivery' ? ' on' : ''}" data-ship="delivery" ${c.f.delivers ? '' : 'disabled'}><b>${t('delivery')}</b><small>${c.f.delivers ? (fee(c.f) ? '+' + money(fee(c.f)) : '') : t('deliveryNo')}</small></button>
     </div>
-    ${st.ship === 'delivery' ? `<button class="where-row card" data-act="where-cart">${ic('pin')}<span><small>${t('deliverTo')}</small><b>${st.home.set && (st.home.address || st.home.village) ? esc([st.home.address, st.home.village].filter(Boolean).join(', ')) : t('addAddress')}</b></span><span class="linkbtn">${t('change')}</span></button>` : ''}
+    ${st.ship === 'delivery' ? `<button class="where-row card" data-act="where-cart">${ic('pin')}<span><small>${t('deliverTo')}</small><b>${st.home.set ? esc([st.home.address, st.home.village].filter(Boolean).join(', ') || t('myPlace')) : t('addAddress')}</b></span><span class="linkbtn">${t('change')}</span></button>` : ''}
     <h3 class="section-title">${t('when')}</h3>
     <div class="days">${[0, 1, 2, 3, 4, 5].map(i => { const [a, b] = dayLabel(i); return `<button class="day${st.day === i ? ' on' : ''}" data-day="${i}"><small>${esc(a)}</small>${b}</button>`; }).join('')}</div>
     <div class="sum"><span>${t('total')}</span><span>${money(c.sum)}</span></div>
@@ -594,7 +609,7 @@ async function sendOrder() {
   const c = cartLines();
   if (c.f.real) {
     if (!st.user.real) { toast(t('loginFirst')); return openLogin('cart'); }
-    if (st.ship === 'delivery' && !(st.home.set && (st.home.address || st.home.village))) { toast(t('addAddress')); return openWhere('cart'); }
+    if (st.ship === 'delivery' && !st.home.set) { toast(t('addAddress')); return openWhere('cart'); }
     const d = new Date(); d.setDate(d.getDate() + st.day);
     const btn = $('[data-act="send"]'); if (btn) btn.disabled = true;
     try {
@@ -811,7 +826,15 @@ document.addEventListener('click', e => {
     case 'where': openWhere(); break;
     case 'where-cart': openWhere('cart'); break;
     case 'where-account': openWhere('account'); break;
-    case 'pick-gps': gps(me => pickMap && pickMap.setView([me.lat, me.lng], 16)); break;
+    case 'pick-gps': gps(async me => {
+      // move the pin, fill village and street, and save straight away; the form stays open to correct it
+      if (pickMap) pickMap.setView([me.lat, me.lng], 17);
+      const form = $('#where-form'), n = await placeName(me.lat, me.lng);
+      if (form) { if (n.village) form.village.value = n.village; if (n.address) form.address.value = n.address; }
+      setHome({ lat: +me.lat.toFixed(6), lng: +me.lng.toFixed(6), mine: true,
+        village: form ? form.village.value.trim() : n.village || '', address: form ? form.address.value.trim() : n.address || '' }, true);
+      toast(t(form ? 'locSavedCheck' : 'locSaved'));
+    }); break;
     case 'locate': locate(); break;
     case 'cart': openCart(); break;
     case 'send': sendOrder(); break;
