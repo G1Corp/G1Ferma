@@ -107,6 +107,12 @@ const FermaActions = (() => {
       const info = itemInfo(item);
       const personId = personOf(a, tx, false);
       const qty = num(a.qty, 'qty', { positive: true, whole: info.whole });
+      // same stock check as the Sales form: never sell more than we have.
+      // Earlier records in this same save already count ("collected 30 eggs, sold 20").
+      const have = itemStock(item);
+      if (qty > have + 1e-9) {
+        fail(item === 'milk' ? 'notEnoughBottles' : 'notEnoughOf', { n: fmtNum(have, 2), w: unitWord(info.unit, have), x: info.name.toLowerCase() });
+      }
       // price null = the price from Settings / the product
       const hasPrice = a.price != null && a.price !== '';
       const price = hasPrice ? num(a.price, 'price', { optional: true }) : info.price || 0;
@@ -122,7 +128,11 @@ const FermaActions = (() => {
 
     dairy(a, tx) {
       if (!productById(a.productId)) fail('fa_unknownProduct');
-      tx.add('dairy', { id: uid(), productId: a.productId, date: day(a.date), qty: num(a.qty, 'qty', { positive: true }), milkUsed: num(a.milkUsed, 'milkUsed', { optional: true }), note: '' });
+      const milkUsed = num(a.milkUsed, 'milkUsed', { optional: true });
+      // same check as the dairy form: the milk must be in stock (a milking earlier in this save counts)
+      const have = Math.max(0, stockLiters());
+      if (milkUsed > have + 1e-9) fail('notEnoughMilk', { l: fmtNum(have, 1) });
+      tx.add('dairy', { id: uid(), productId: a.productId, date: day(a.date), qty: num(a.qty, 'qty', { positive: true }), milkUsed, note: '' });
     },
 
     feed(a, tx) {

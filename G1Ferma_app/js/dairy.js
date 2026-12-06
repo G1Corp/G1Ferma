@@ -82,6 +82,13 @@ const DairyForm = {
         { key: 'milkUsed', label: t('milkUsedLabel'), type: 'number', unit: 'L', hint: t('milkUsedHint') },
         { key: 'note', label: t('noteOptional'), type: 'textarea' }
       ],
+      // the milk must be in stock (the Sales form does the same for bottles); an edit that uses no more milk is always fine
+      validate: v => {
+        const used = num0(v.milkUsed), own = existing ? existing.milkUsed || 0 : 0;
+        if (used <= own) return null;
+        const have = Math.max(0, stockLiters()) + own;
+        return used > have + 1e-9 ? t('notEnoughMilk', { l: fmtNum(have, 1) }) : null;
+      },
       onSave(v) {
         const d = existing || { id: uid() };
         d.productId = v.productId; d.date = v.date; d.qty = round2(v.qty || 0); d.milkUsed = round2(v.milkUsed || 0); d.note = v.note || '';

@@ -444,6 +444,8 @@ const L = {
   milkUsedIn: ['Milk used: {l} L', 'Qumësht i përdorur: {l} L'],
   milkUsedLabel: ['How much milk was used?', 'Sa qumësht u përdor?'],
   milkUsedHint: ['Optional. This milk is taken out of the bottles in stock.', 'Nëse do. Ky qumësht hiqet nga shishet në stok.'],
+  notEnoughMilk: ['Not enough milk: you have {l} L in stock. If that is wrong, add the milking or correct the stock in the Sales tab.',
+                  'Nuk ka qumësht mjaftueshëm: në stok ke {l} L. Nëse nuk është e saktë, shto mjeljen ose korrigjo stokun te Shitjet.'],
   howMuchMade: ['How much was made?', 'Sa u prodhua?'],
   noDairy: ['Nothing made this month.', 'Asgjë e prodhuar këtë muaj.'],
   inStockShort: ['{q} in stock', '{q} në stok'],
