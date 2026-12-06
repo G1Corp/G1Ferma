@@ -4,12 +4,12 @@
 // Milk, eggs, dairy and meat are grouped in the Produce tab (produce.js, PRODUCE_TABS).
 const NAV = [
   { id: 'today', icon: 'home' }, { id: 'chat', icon: 'chat' }, { id: 'produce', icon: 'produce' },
-  { id: 'sales', icon: 'users' }, { id: 'calendar', icon: 'calendar' }, { id: 'animals', icon: 'cow' },
+  { id: 'sales', icon: 'users' }, { id: 'store', icon: 'store' }, { id: 'calendar', icon: 'calendar' }, { id: 'animals', icon: 'cow' },
   { id: 'feed', icon: 'wheat' }, { id: 'finance', icon: 'chart' }, { id: 'settings', icon: 'settings' }
 ];
 // Phone tab bar: Today (home) · Produce · Talk (middle, big mic) · Sales · More.
 const MOBILE_TABS = ['today', 'produce', 'chat', 'sales', 'more'];
-const MORE_TABS = ['calendar', 'animals', 'feed', 'finance', 'settings'];
+const MORE_TABS = ['store', 'calendar', 'animals', 'feed', 'finance', 'settings'];
 // the nav button that is lit for a tab (e.g. a slaughtered animal's page lights Produce)
 const navOf = tab => (PRODUCE_TABS.includes(tab) ? 'produce' : tab);
 

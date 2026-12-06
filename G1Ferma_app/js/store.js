@@ -53,7 +53,8 @@ function defaultState() {
     flock: { hens: 0, roosters: 0, note: '' }, // chickens are only counted
     products: defaultProducts(),
     dairy: [],      // {id,date,productId,qty,milkUsed,note}  dairy products made (milkUsed liters leave the milk stock)
-    misc: []        // other income / expenses
+    misc: [],       // other income / expenses
+    storefront: []  // what customers see in the store, see storefront.js
   };
 }
 
@@ -62,7 +63,7 @@ function migrate(s) {
   const out = Object.assign(d, s);
   out.settings = Object.assign(defaultSettings(), s.settings || {});
   out.settings.calFilters = Object.assign(defaultSettings().calFilters, (s.settings || {}).calFilters || {});
-  ['animals', 'events', 'people', 'ledger', 'stockAdj', 'butchers', 'meatSales', 'feed', 'reservations', 'products', 'dairy', 'misc'].forEach(k => {
+  ['animals', 'events', 'people', 'ledger', 'stockAdj', 'butchers', 'meatSales', 'feed', 'reservations', 'products', 'dairy', 'misc', 'storefront'].forEach(k => {
     if (!Array.isArray(out[k])) out[k] = [];
   });
   out.flock = Object.assign({ hens: 0, roosters: 0, note: '' }, out.flock || {});
