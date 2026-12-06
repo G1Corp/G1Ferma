@@ -95,7 +95,15 @@ const W = {
   st_accepted: ['Accepted', 'U pranua'],
   st_declined: ['Declined', 'U refuzua'],
   st_done: ['Picked up', 'U mor'],
+  st_delivered: ['Delivered', 'U dorëzua'],
   st_cancelled: ['Cancelled', 'U anulua'],
+  step_sent: ['Sent', 'U dërgua'],
+  step_accepted: ['Accepted', 'U pranua'],
+  hint_requested: ['The farm has not answered yet. You can still cancel.', 'Ferma ende nuk është përgjigjur. Mund ta anulosh ende.'],
+  hint_accepted_delivery: ['The farm accepted. They bring it on the day.', 'Ferma e pranoi. Do ta sjellin në atë ditë.'],
+  hint_accepted_pickup: ['The farm accepted. Pick it up at the farm on the day.', 'Ferma e pranoi. Merre te ferma në atë ditë.'],
+  hint_declined: ['The farm can\'t do this order. Try another day or another farm.', 'Ferma nuk mund ta bëjë këtë porosi. Provo një ditë ose fermë tjetër.'],
+  hint_cancelled: ['You cancelled this order.', 'E anulove këtë porosi.'],
   cancel: ['Cancel', 'Anulo'],
   cancelAsk: ['Cancel this order request?', 'Ta anulosh këtë kërkesë?'],
   rate: ['Rate the farm', 'Vlerëso fermën'],
@@ -682,22 +690,51 @@ function openAccount() {
     <div id="orders">${st.user.real ? '<p class="muted">…</p>' : ordersHtml(local)}</div>
     <button class="btn" data-act="logout">${t('logout')}</button>
   </div>`);
-  if (st.user.real) Backend.myOrders().then(rows => {
-    st.myOrders = rows.map(o => ({ id: o.id, farmId: o.farm_id, farm: (byId(o.farm_id) || {}).name || '—', status: o.status, sum: Number(o.total),
+  if (st.user.real) loadMyOrders();
+}
+// the customer's real orders, with their status; refreshed every 20 s while the account is open
+function loadMyOrders() {
+  const local = st.orders.map(o => ({ farm: o.farm, n: o.n, sum: o.sum, day: o.day, status: 'requested' }));
+  return Backend.myOrders().then(rows => {
+    st.myOrders = rows.map(o => ({ id: o.id, farmId: o.farm_id, farm: (byId(o.farm_id) || {}).name || '—', status: o.status, ship: o.ship, sum: Number(o.total),
       n: (o.order_items || []).reduce((a, i) => a + Number(i.qty), 0),
       day: new Date(o.day + 'T12:00').toLocaleDateString(st.lang === 'en' ? 'en-GB' : 'sq', { weekday: 'short', day: 'numeric', month: 'short' }),
       items: (o.order_items || []).map(i => `${Number(i.qty)} × ${i.name}`).join(', ') }));
-    if (st.sheet && st.sheet.kind === 'account') $('#orders').innerHTML = ordersHtml(st.myOrders.concat(local));
+    if (st.sheet && st.sheet.kind === 'account' && $('#orders')) $('#orders').innerHTML = ordersHtml(st.myOrders.concat(local));
   }).catch(e => { if ($('#orders')) $('#orders').innerHTML = `<p class="muted">${esc(errText(e))}</p>`; });
 }
-const ST_STYLE = { requested: 'background:#fdecc8;color:#7a4d00', accepted: '', declined: 'background:#fde3e0;color:#9b2c22', done: '', cancelled: 'background:#ecebe6;color:var(--ink2)' };
+setInterval(() => { if (st.user && st.user.real && st.sheet && st.sheet.kind === 'account' && document.visibilityState === 'visible') loadMyOrders(); }, 20000);
+
+// status of an order: requested → accepted → done (delivered or picked up); or declined / cancelled
+const ORDER_ST = {
+  requested: { cls: 'wait', icon: 'clock' }, accepted: { cls: 'ok', icon: 'check' }, done: { cls: 'done', icon: 'check' },
+  declined: { cls: 'bad', icon: 'x' }, cancelled: { cls: 'off', icon: 'x' }
+};
+const statusWord = o => o.status === 'done' ? t(o.ship === 'delivery' ? 'st_delivered' : 'st_done') : t('st_' + o.status);
+function orderTrack(o) {
+  if (o.status === 'declined' || o.status === 'cancelled') return '';
+  const at = { requested: 0, accepted: 1, done: 2 }[o.status] || 0;
+  const steps = [t('step_sent'), t('step_accepted'), t(o.ship === 'delivery' ? 'st_delivered' : 'st_done')];
+  return `<div class="track">${steps.map((w, i) => `<span class="${i <= at ? 'on' : ''}${i === at ? ' now' : ''}"><i></i>${esc(w)}</span>`).join('')}</div>`;
+}
+function orderHint(o) {
+  if (o.status === 'accepted') return t(o.ship === 'delivery' ? 'hint_accepted_delivery' : 'hint_accepted_pickup');
+  return o.status === 'done' ? '' : t('hint_' + o.status);
+}
 function ordersHtml(list) {
   if (!list.length) return `<p class="muted">${t('noOrders')}</p>`;
-  return `<div class="lines card">${list.map(o => `
-    <div class="line order"><span class="line-main"><b>${esc(o.farm)}</b><small>${o.items ? esc(o.items) : o.n + ' ×'} · ${esc(o.day)}</small>
-      ${o.id && o.status === 'requested' ? `<button class="linkbtn" data-cancel="${o.id}">${t('cancel')}</button>` : ''}
-      ${o.id && o.status === 'done' ? `<button class="linkbtn" data-rate="${o.id}">${ic('star')}${t('rate')}</button>` : ''}</span>
-    <span class="badge" style="${ST_STYLE[o.status] || ''}">${t('st_' + o.status)}</span><span class="price">${money(o.sum)}</span></div>`).join('')}</div>`;
+  return `<div class="orders">${list.map(o => {
+    const s = ORDER_ST[o.status] || ORDER_ST.requested, hint = orderHint(o);
+    return `<div class="order-card card ${s.cls}">
+      <div class="order-top"><b>${esc(o.farm)}</b><span class="ost ${s.cls}">${ic(s.icon)}${esc(statusWord(o))}</span></div>
+      <small class="muted">${o.items ? esc(o.items) : o.n + ' ×'} · ${o.ship ? esc(t(o.ship === 'delivery' ? 'delivery' : 'pickup')) + ' · ' : ''}${esc(o.day)}</small>
+      ${orderTrack(o)}
+      ${hint ? `<p class="order-hint">${esc(hint)}</p>` : ''}
+      <div class="order-bottom"><span class="price">${money(o.sum)}</span>
+        ${o.id && o.status === 'requested' ? `<button class="linkbtn" data-cancel="${o.id}">${ic('x')}${t('cancel')}</button>` : ''}
+        ${o.id && o.status === 'done' ? `<button class="linkbtn" data-rate="${o.id}">${ic('star')}${t('rate')}</button>` : ''}</div>
+    </div>`;
+  }).join('')}</div>`;
 }
 function openRate(id) {
   const o = (st.myOrders || []).find(x => x.id === id);
