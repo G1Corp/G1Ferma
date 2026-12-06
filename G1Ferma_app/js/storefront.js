@@ -5,8 +5,11 @@
      { id: 'milk' | 'eggs' | <dairy product id> | 'meat:<slaughter id>',
        show: true/false,             shown to customers or not
        mode: 'all' | 'fixed',        'all' = everything in stock; 'fixed' = at most qty (never more than in stock)
-       qty, price, cur }             price for customers (prefilled with the farm's normal price)
-   Customers can't see it yet: customer-template/README.md describes how the shop gets connected. */
+       qty, price, cur,              price for customers (prefilled with the farm's normal price)
+       listing }                     id of its row in Supabase `listings` (set by StoreSync)
+   StoreSync (end of this file) sends these to Supabase `listings`, the table the customer shop reads.
+   The shop card in Settings (market.js) keeps the farm's place, pickup and delivery, and "other"
+   products the farm doesn't keep stock of here (honey, vegetables…). */
 
 ICONS.store = '<path d="M4.5 10.5V19a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-8.5"/><path d="M3 9l1.8-4.6A1.5 1.5 0 0 1 6.2 3.5h11.6a1.5 1.5 0 0 1 1.4.9L21 9a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M10 20.5V15h4v5.5"/>';
 
@@ -35,8 +38,16 @@ Object.assign(L, {
   sf_moreThanStock: ['You only have {n} {w} in stock.', 'Në stok ke vetëm {n} {w}.'],
   sf_needPrice: ['Write the price customers pay.', 'Shkruaj çmimin që paguajnë blerësit.'],
   sf_meatFrom: ['Meat from {x}', 'Mish nga {x}'],
-  sf_notLive: ['Customers can\'t see the store yet: the customer app is being connected. What you set here is saved and shared with your farm.',
-               'Blerësit ende nuk e shohin vitrinën: aplikacioni i blerësve po lidhet. Çfarë cakton këtu ruhet dhe ndahet me fermën.']
+  sf_noAccount: ['Customers see the store when the farm uses accounts (log in). What you set here is kept.',
+                 'Blerësit e shohin vitrinën kur ferma përdor llogari (hyrje). Çfarë cakton këtu ruhet.'],
+  sf_noTables: ['The shop is not set up on the server yet, so customers can\'t see this.',
+                'Dyqani ende nuk është vendosur në server, ndaj blerësit nuk e shohin.'],
+  sf_notPublished: ['Customers don\'t see your farm yet: turn on "Show my farm to customers" in Settings → Ferma Market.',
+                    'Blerësit ende nuk e shohin fermën: ndize "Shfaqe fermën time te blerësit" te Cilësimet → Ferma Market.'],
+  sf_live: ['Customers see these products in Ferma Market. Stock and amounts update by themselves.',
+            'Blerësit i shohin këto prodhime në Ferma Market. Stoku dhe sasitë përditësohen vetë.'],
+  sf_ownerOnly: ['Only the owner sends the store to customers.', 'Vetëm pronari e dërgon vitrinën te blerësit.'],
+  sf_openShop: ['Farm place, pickup and delivery', 'Vendi i fermës, marrja dhe dërgesa']
 });
 
 const sfEntry = key => Store.state.storefront.find(e => e.id === key) || null;
@@ -88,8 +99,10 @@ Views.store = {
       statTile(t('sf_outTile'), String(empty), empty ? 'todo' : '') + '</div>';
     html += '<section class="card"><h3 class="card-title">' + icon('store') + esc(t('sf_products')) + '</h3>' +
       '<div class="rows">' + items.map(sfRow).join('') + '</div></section>';
-    html += '<p class="muted small pad">' + icon('info') + ' ' + esc(t('sf_notLive')) + '</p>';
+    html += '<p class="muted small pad">' + icon('info') + ' ' + esc(t(StoreSync.status())) + '</p>';
+    if (StoreSync.mk() && StoreSync.mk().on()) html += '<button class="btn" data-act="go" data-to="settings">' + icon('store') + '<span>' + esc(t('sf_openShop')) + '</span></button>';
     el.innerHTML = html;
+    StoreSync.soon(300);
   }
 };
 
@@ -138,9 +151,101 @@ const StoreForm = {
         r.qty = r.mode === 'fixed' ? round2(num0(v.qty)) : null;
         r.price = round2(num0(v.price));
         r.cur = v.cur || S().cur;
+        StoreSync.soon(300);
       }
     });
   }
 };
 
 Actions['sf.edit'] = d => StoreForm.open(d.key);
+
+/* ---------- Send the store to the customer shop (Supabase `listings`) ----------
+   Only the owner can write listings (row-level security). Runs after a Storefront save, and a few
+   seconds after any other change (a sale or a milking changes the stock, so "how many left" too).
+   `available` needs the column from supabase/storefront.sql; without it, only "sold out" is sent. */
+const StoreSync = {
+  timer: null, running: null, again: false, lastSig: '', noAvail: false,
+  mk() { return typeof Market !== 'undefined' ? Market : null; },
+  status() {
+    const m = this.mk();
+    if (!m || !m.on()) return 'sf_noAccount';
+    if (m.ready === false) return 'sf_noTables';
+    if (!m.owner()) return 'sf_ownerOnly';
+    if (!(m.profile && m.profile.published)) return 'sf_notPublished';
+    return 'sf_live';
+  },
+  soon(ms) { clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), ms == null ? 4000 : ms); },
+
+  // what one store product looks like as a listing
+  row(i, e, farmId) {
+    const p = sfPrice(i, e), avail = round2(sfAvailable(i, e));
+    const type = i.key === 'milk' ? 'milk' : i.key === 'eggs' ? 'eggs' : i.key.startsWith('meat:') ? 'meat' : 'dairy';
+    const unit = i.key === 'milk' ? t('mk_bottle', { n: fmtNum(bottleSize()) }) : unitWord(i.unit, 1);
+    return { farm_id: farmId, type, name: i.name, unit, price: round2(p.price), sold_out: !(avail > 0), active: true,
+      item: type === 'meat' ? null : i.key, item_qty: 1, available: avail };
+  },
+
+  // products the shop card added before the Storefront tab existed become Storefront entries, once
+  adopt(m) {
+    let changed = false;
+    for (const l of m.listings) {
+      if (!l.item || Store.state.storefront.some(e => e.listing === l.id || e.id === l.item)) continue;
+      const i = storeItems().find(x => x.key === l.item);
+      if (!i) continue;
+      Store.state.storefront.push({ id: i.key, show: !!l.active, mode: 'all', qty: null, price: round2(Number(l.price) / (Number(l.item_qty) || 1)), cur: 'MKD', listing: l.id });
+      changed = true;
+    }
+    if (changed) Store.save();
+  },
+
+  push() {
+    if (this.running) { this.again = true; return this.running; }
+    this.running = this._push().catch(e => console.warn('Storefront → shop:', e)).finally(() => {
+      this.running = null;
+      if (this.again) { this.again = false; this.soon(1000); }
+    });
+    return this.running;
+  },
+  async _push() {
+    const m = this.mk();
+    if (!m || !m.on() || !m.owner()) return;
+    await m.load();
+    if (!m.ready) return;
+    this.adopt(m);
+    const sb = m.sb(), farmId = m.farm().id, items = storeItems();
+    const byItem = Object.fromEntries(m.listings.filter(l => l.item).map(l => [l.item, l]));
+    const want = Store.state.storefront.map(e => {
+      const i = items.find(x => x.key === e.id);
+      const id = e.listing || (byItem[e.id] && byItem[e.id].id) || null;
+      return { e, id, row: e.show && i && (sfPrice(i, e).price > 0) ? this.row(i, e, farmId) : null };
+    });
+    const sig = JSON.stringify([farmId, this.noAvail, want.map(w => [w.e.id, w.id, w.row])]);
+    if (sig === this.lastSig) return;
+    let saved = false;
+    for (const w of want) {
+      if (!w.row && !w.id) continue;                          // hidden and never sent
+      const row = w.row ? Object.assign({}, w.row) : { active: false };
+      if (this.noAvail) delete row.available;
+      let r = await this.write(sb, w.id, row);
+      if (r.error && 'available' in row && /available/.test(r.error.message || '')) {   // column not added yet
+        this.noAvail = true; delete row.available; r = await this.write(sb, w.id, row);
+      }
+      if (r.error) throw r.error;
+      if (!w.id && r.data && r.data.id) { w.e.listing = r.data.id; saved = true; }
+      else if (w.id && w.e.listing !== w.id) { w.e.listing = w.id; saved = true; }
+    }
+    if (saved) Store.save();
+    this.lastSig = saved ? '' : sig;
+    await m.load(true);
+  },
+  write(sb, id, row) {
+    return id ? sb.from('listings').update(row).eq('id', id) : sb.from('listings').insert(row).select('id').single();
+  }
+};
+
+// stock changes (sales, milking, cheese made…) change how many customers can order
+(function () {
+  const save = Store.save;
+  Store.save = function () { const r = save.apply(this, arguments); StoreSync.soon(); return r; };
+})();
+document.addEventListener('ferma:login', () => { StoreSync.lastSig = ''; StoreSync.soon(2500); });

@@ -32,6 +32,8 @@ Object.assign(L, {
   mk_fee: ['Delivery price', 'Çmimi i dërgesës'],
   mk_since: ['Farming since (year)', 'Fermë që nga (viti)'],
   mk_products: ['What customers can buy', 'Çfarë mund të blejnë blerësit'],
+  mk_others: ['Other products (honey, vegetables…)', 'Prodhime të tjera (mjaltë, perime…)'],
+  mk_inStore: ['Milk, eggs, dairy and meat: choose them in the Storefront tab, with how many customers can order.', 'Qumështi, vezët, bulmeti dhe mishi: zgjidhi te skeda Vitrina, bashkë me sasinë për blerësit.'],
   mk_add: ['Other product', 'Prodhim tjetër'],
   mk_prodName: ['Name', 'Emri'],
   mk_unit: ['Unit', 'Njësia'],
@@ -43,7 +45,7 @@ Object.assign(L, {
   mk_bottle: ['{n} L bottle', 'shishe {n} L'],
   mk_eggs10: ['10 eggs', '10 vezë'],
   mk_needWhere: ['Put the pin on the farm first.', 'Vendos fillimisht kunjën te ferma.'],
-  mk_needProd: ['Add at least one product with a price.', 'Shto të paktën një prodhim me çmim.'],
+  mk_needProd: ['Show at least one product: in the Storefront tab, or add another product here with a price.', 'Shfaq të paktën një prodhim: te skeda Vitrina, ose shto këtu një prodhim tjetër me çmim.'],
   mk_saved: ['Shop saved', 'Dyqani u ruajt'],
   mk_orders: ['Orders from customers', 'Porosi nga blerësit'],
   mk_pickupAt: ['picks up', 'e merr'],
@@ -130,14 +132,11 @@ const Market = {
     return html + '</section>';
   },
 
+  // listings the Storefront tab handles (storefront.js); the form only shows the others
+  fromStore(l) { return !!l.item || (Store.state.storefront || []).some(e => e.listing === l.id); },
+  others() { return this.listings.filter(l => !this.fromStore(l)); },
+
   /* ---------- the shop form ---------- */
-  suggestions() {
-    const s = S(), out = [];
-    out.push({ type: 'milk', name: t('item_milk'), unit: t('mk_bottle', { n: fmtNum(s.bottleSize || 1.5) }), price: s.bottlePrice || '', item: 'milk', item_qty: 1 });
-    if (typeof hasChickens === 'function' && hasChickens()) out.push({ type: 'eggs', name: t('item_eggs'), unit: t('mk_eggs10'), price: s.eggPrice ? s.eggPrice * 10 : '', item: 'eggs', item_qty: 10 });
-    (Store.state.products || []).filter(p => p.active !== false).forEach(p => out.push({ type: 'dairy', name: productName(p), unit: p.unit === 'kg' ? 'kg' : (p.unit || ''), price: p.price || '', item: p.id, item_qty: 1 }));
-    return out;
-  },
   prodRow(x) {
     return '<div class="mk-prod" data-id="' + esc(x.id || '') + '" data-item="' + esc(x.item || '') + '" data-qty="' + esc(x.item_qty || 1) + '">' +
       '<select class="inp" name="type" aria-label="' + esc(t('mk_type_milk')) + '">' + MKT_TYPES.map(k => '<option value="' + k + '"' + (x.type === k ? ' selected' : '') + '>' + esc(t('mk_type_' + k)) + '</option>').join('') + '</select>' +
@@ -150,8 +149,7 @@ const Market = {
   edit() {
     const f = this.farm(), p = this.profile || {}, has = !!this.profile;
     const lat = p.lat != null ? p.lat : null, lng = p.lng != null ? p.lng : null;
-    const listed = new Set(this.listings.map(x => x.item).filter(Boolean));
-    const sugg = this.suggestions().filter(x => !listed.has(x.item));
+    const sugg = [];   // milk, eggs and dairy are chosen in the Storefront tab now
     const html = '<form class="form mk-form" novalidate>' +
       '<label class="mk-switch"><input type="checkbox" name="published"' + (has ? (p.published ? ' checked' : '') : ' checked') + '><span>' + esc(t('mk_publish')) + '</span></label>' +
       '<label class="field"><span class="flabel">' + esc(t('mk_name')) + '</span><input class="inp" name="name" maxlength="80" value="' + esc(p.name || f.name || '') + '"></label>' +
@@ -165,7 +163,10 @@ const Market = {
       '<label class="field mk-fee"' + (p.delivers ? '' : ' hidden') + '><span class="flabel">' + esc(t('mk_fee')) + '</span><span class="inp-wrap"><input class="inp" name="fee" type="number" inputmode="decimal" min="0" step="any" value="' + esc(p.delivery_fee != null ? Number(p.delivery_fee) : 100) + '"><span class="suffix">den</span></span></label>' +
       '<label class="field"><span class="flabel">' + esc(t('mk_about')) + '</span><textarea class="inp" name="about" rows="3" maxlength="600" placeholder="' + esc(t('mk_aboutPh')) + '">' + esc(p.about || '') + '</textarea></label>' +
       '<label class="field"><span class="flabel">' + esc(t('mk_since')) + '</span><input class="inp" name="since" type="number" inputmode="numeric" min="1900" max="' + new Date().getFullYear() + '" value="' + esc(p.since || '') + '"></label>' +
-      '<div class="field"><span class="flabel">' + esc(t('mk_products')) + '</span><div class="mk-prods">' + this.listings.map(x => this.prodRow(x)).join('') + '</div>' +
+      '<div class="field"><span class="flabel">' + esc(t('mk_products')) + '</span>' +
+        '<button type="button" class="btn" data-act="go" data-to="store">' + icon('store') + '<span>' + esc(t('nav_store')) + '</span></button>' +
+        '<small class="fhint">' + esc(t('mk_inStore')) + '</small></div>' +
+      '<div class="field"><span class="flabel">' + esc(t('mk_others')) + '</span><div class="mk-prods">' + this.others().map(x => this.prodRow(x)).join('') + '</div>' +
         '<div class="mk-adds">' + sugg.map((x, i) => '<button type="button" class="chip" data-act="market.addProd" data-i="' + i + '">' + icon('plus') + esc(x.name) + '</button>').join('') +
         '<button type="button" class="chip" data-act="market.addProd" data-i="-1">' + icon('plus') + esc(t('mk_add')) + '</button></div></div>' +
       '<p class="mk-msg bad" hidden></p>' +
@@ -209,7 +210,8 @@ const Market = {
     })).filter(x => x.name);
     const published = form.published.checked;
     if (published && !this.pin) return say('mk_needWhere');
-    if (prods.some(x => !(x.price >= 0)) || (published && !prods.length)) return say('mk_needProd');
+    const fromStore = (Store.state.storefront || []).some(e => e.show);
+    if (prods.some(x => !(x.price >= 0)) || (published && !prods.length && !fromStore)) return say('mk_needProd');
     const sb = this.sb(), farmId = this.farm().id, btn = $('button[type=submit]', form);
     btn.disabled = true;
     try {
@@ -227,7 +229,7 @@ const Market = {
       const jobs = prods.filter(x => x.id).map(x => sb.from('listings').update(row(x)).eq('id', x.id));
       const fresh = prods.filter(x => !x.id).map(row);
       if (fresh.length) jobs.push(sb.from('listings').insert(fresh));
-      this.listings.filter(x => !keep.has(x.id)).forEach(x => jobs.push(sb.from('listings').update({ active: false }).eq('id', x.id)));
+      this.others().filter(x => !keep.has(x.id)).forEach(x => jobs.push(sb.from('listings').update({ active: false }).eq('id', x.id)));
       for (const res of await Promise.all(jobs)) if (res.error) throw res.error;
     } catch (e) {
       btn.disabled = false;
@@ -235,6 +237,7 @@ const Market = {
       return;
     }
     await this.load(true);
+    if (typeof StoreSync !== 'undefined') { StoreSync.lastSig = ''; StoreSync.push(); }   // the Storefront products too
     Sheets.close();
     toast(t('mk_saved'));
     App.render();
@@ -317,7 +320,7 @@ function loadLeaflet() {
 Actions['market.edit'] = () => Market.edit();
 Actions['market.gps'] = () => Market.gps(false);
 Actions['market.addProd'] = (d, el) => {
-  const i = +d.i, x = i >= 0 ? Market._sugg[i] : { type: 'meat', name: '', unit: 'kg', price: '' };
+  const i = +d.i, x = i >= 0 ? Market._sugg[i] : { type: 'honey', name: '', unit: 'kg', price: '' };
   const box = $('.mk-prods', el.closest('form'));
   box.insertAdjacentHTML('beforeend', Market.prodRow(x));
   if (i >= 0) el.remove(); else $('.mk-prod:last-child [name=name]', box).focus();
