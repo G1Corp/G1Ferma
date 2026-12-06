@@ -9,6 +9,10 @@ Workflow exports (`.json`) of the chat workflow: Webhook → speech-to-text (Ele
 
 Import: n8n → Workflows → ⋯ → Import from File.
 
+**Only the prompt changed?** No need to re-import (which loses credentials and the voice ID): open the **AI step** Code node,
+replace all of its code with [`ai-step-code.js`](ai-step-code.js), save and publish. That file is the same code as the
+AI step inside `ferma-chat.workflow.json`; when you change one, update the other.
+
 | Node | Needs |
 |---|---|
 | Webhook | Header Auth credential **Ferma app secret** (name `X-Ferma-Secret`, matching Ferma) |

@@ -182,7 +182,7 @@ const Chat = {
     return {
       cows: st.animals.filter(a => (a.status || 'active') === 'active').map(a => ({ id: a.id, name: a.name || '', tag: a.tag || '', type: a.type })),
       people: st.people.map(p => ({ id: p.id, name: p.name || '' })),
-      products: st.products.filter(p => p.active !== false).map(p => ({ id: p.id, name: productName(p), unit: p.unit })),
+      products: st.products.filter(p => p.active !== false).map(p => ({ id: p.id, name: productName(p), unit: p.unit, stock: productStock(p.id) })),
       butchers: st.butchers.map(batch => {
         const taken = meatTaken(batch.id);
         const kgLeft = meatKgLeft(batch);
@@ -203,7 +203,7 @@ const Chat = {
           kgLeft, availableParts
         };
       }),
-      stock: { milkBottles: stockBottles() },
+      stock: { milkBottles: stockBottles(), eggs: eggStock() },
       currency: S().cur,
       bottleSize: bottleSize()
     };
@@ -356,8 +356,13 @@ const Chat = {
         raw: cfg.debug ? ans.raw : undefined,
         audio: ans.audio || undefined
       });
+      // a sale we don't have the stock for: if the AI did not already ask about it,
+      // say it ourselves and offer the reservation (its spoken reply would be wrong)
+      const shortAsk = chatShortReply(ans.actions);
+      if (shortAsk && !/\?/.test(ans.reply || '')) { wait.text = shortAsk; wait.audio = undefined; }
       // the spoken reply plays by itself after a voice message; after typing, the 🔊 button plays it
       if (wait.audio && mine && mine.voice) playAudio(wait.audio);
+      else if (shortAsk && !wait.audio && mine && mine.voice) speakText(wait.text);
     } catch (e) {
       this.msgs = this.msgs.filter(m => m !== wait);
       const err = this.add({ who: 'err', text: t(e.key || 'chat_errNetwork'), detail: cfg.debug ? String(e.detail || e.message || '') : '' });
@@ -557,6 +562,63 @@ function replyAddsInfo(m) {
   return nums(m.text).some(n => !onCard.has(n));
 }
 const chatItemOk = item => item === 'milk' || item === 'eggs' || !!productById(item);
+
+/* Sales on a card that ask for more than we have: { index: what is in stock }.
+   Same order as FermaActions.apply: eggs collected, milkings and dairy made earlier on the card
+   add to the stock, earlier sales take from it ("collected 30 eggs, sold 20" is fine). */
+function chatShortSales(acts) {
+  const have = {}, short = {};
+  const stock = item => (item in have ? have[item] : (have[item] = itemStock(item)));
+  acts.forEach((a, i) => {
+    if (!a) return;
+    if (a.type === 'eggs') have.eggs = stock('eggs') + num0(a.count);
+    else if (a.type === 'milking') have.milk = Math.floor((stock('milk') * bottleSize() + num0(a.liters)) / bottleSize() + 1e-9);
+    else if (a.type === 'dairy' && a.productId) have[a.productId] = stock(a.productId) + num0(a.qty);
+    else if (a.type === 'sale') {
+      const item = a.item || 'milk';
+      if (!chatItemOk(item)) return;
+      const left = stock(item), qty = num0(a.qty);
+      if (qty > left + 1e-9) short[i] = left;
+      else have[item] = left - qty;
+    }
+  });
+  return short;
+}
+
+/* what the chat says when a sale asks for more than we have: "We only have 340 eggs… reserve instead?" */
+function chatShortReply(acts) {
+  const short = chatShortSales(acts || []);
+  const lines = Object.keys(short).map(i => {
+    const a = acts[i], info = itemInfo(a.item || 'milk'), left = short[i];
+    return t('chat_notEnoughAsk', { q: qtyText(num0(a.qty), info.unit), x: info.name.toLowerCase(), n: fmtNum(left, 2), w: unitWord(info.unit, left) });
+  });
+  return lines.length ? lines.join(' ') + ' ' + t('chat_reserveAsk') : '';
+}
+
+/* read a reply aloud with the phone's own voice, when it has one for the app's language */
+function speakText(text) {
+  const synth = window.speechSynthesis;
+  if (!synth || !text || typeof SpeechSynthesisUtterance !== 'function') return;
+  const lang = (S().lang || 'sq') === 'en' ? 'en' : 'sq';
+  const voice = synth.getVoices().find(v => (v.lang || '').toLowerCase().startsWith(lang));
+  if (!voice && lang !== 'en') return;   // no Albanian voice: an English voice reading Albanian is worse than nothing
+  try {
+    stopAudio();
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = voice ? voice.lang : 'en';
+    if (voice) u.voice = voice;
+    synth.speak(u);
+  } catch (e) { /* no speech */ }
+}
+
+/* a sale we cannot make: keep who, what, how much and the day, and turn it into a reservation */
+function chatSaleToReservation(a) {
+  const r = { type: 'reservation', item: a.item || 'milk', qty: a.qty, date: a.date && a.date >= D.today() ? a.date : D.today() };
+  if (a.personId) r.personId = a.personId;
+  else if (a.newPerson) r.newPerson = a.newPerson;
+  return r;
+}
 
 /* One line of the confirmation card per action: { icon, color, text, warn } */
 function describeAction(a) {
@@ -1000,18 +1062,27 @@ function chatBubble(m) {
     if (acts.length) {
       const head = { saved: 'chat_savedTitle', cancelled: 'chat_cancelledTitle', replaced: 'chat_replacedTitle' }[m.status] || 'chat_willSave';
       const editable = m.status === 'pending';
+      const short = editable ? chatShortSales(acts) : {};
       html += '<h3>' + esc(t(head)) + '</h3><ul>' + acts.map((a, i) => {
         const d = describeAction(a);
         const inner = '<span class="act-ic" style="--c:' + d.color + '">' + icon(d.icon) + '</span><span class="act-txt">' + esc(d.text) + '</span>';
-        return '<li' + (d.warn ? ' class="warn"' : '') + '>' + (editable
+        return '<li' + (d.warn || i in short ? ' class="warn"' : '') + '>' + (editable
           ? '<button type="button" class="act-line" data-act="chat.edit" data-id="' + m.id + '" data-i="' + i + '" aria-label="' + esc(t('edit') + ': ' + d.text) + '">' + inner + icon('edit', 'act-edit') + '</button>'
           : inner) + '</li>';
       }).join('') + '</ul>';
+      // not enough in stock: we cannot sell it, but it can be reserved for when we have it
+      for (const i of Object.keys(short)) {
+        const a = acts[i], info = itemInfo(a.item || 'milk'), left = short[i];
+        html += '<div class="unclear short">' + icon('info') + '<div><p>' + esc(t('chat_notEnoughStock', {
+          q: qtyText(num0(a.qty), info.unit), x: info.name.toLowerCase(), n: fmtNum(left, 2), w: unitWord(info.unit, left)
+        })) + '</p><button class="btn small" data-act="chat.reserveInstead" data-id="' + m.id + '" data-i="' + i + '">' + icon('calendar') + '<span>' + esc(t('chat_reserveInstead')) + '</span></button></div></div>';
+      }
     }
     if (unclear.length) html += '<div class="unclear">' + icon('info') + '<div><b>' + esc(t('chat_unclearTitle')) + '</b>' + unclear.map(u => '<p>' + esc(u) + '</p>').join('') + '</div></div>';
     if (m.status === 'pending') {
+      const blocked = Object.keys(chatShortSales(acts)).length > 0;   // fix or reserve the short sale first
       html += '<div class="confirm-btns"><button class="btn" data-act="chat.cancel" data-id="' + m.id + '">' + icon('x') + '<span>' + esc(t('cancel')) + '</span></button>' +
-        '<button class="btn primary grow" data-act="chat.save" data-id="' + m.id + '">' + icon('check') + '<span>' + esc(t('chat_saveAll')) + '</span></button></div>';
+        '<button class="btn primary grow" data-act="chat.save" data-id="' + m.id + '"' + (blocked ? ' disabled' : '') + '>' + icon('check') + '<span>' + esc(t('chat_saveAll')) + '</span></button></div>';
     } else if (m.status === 'saved' && Chat._undo[m.id]) {
       html += '<div class="confirm-btns"><button class="btn small" data-act="chat.undo" data-id="' + m.id + '">' + icon('undo') + '<span>' + esc(t('chat_undo')) + '</span></button></div>';
     }
@@ -1120,6 +1191,15 @@ Actions['chat.save'] = d => Chat.save(d.id);
 Actions['chat.edit'] = d => editChatAction(d.id, Number(d.i));
 // tap my own message: put it back in the box to fix and send again
 Actions['chat.reuse'] = d => { const m = Chat.find(d.id); if (m && m.text && !Chat.busy && !Chat.rec) Actions['chat.fill']({ text: m.text }); };
+Actions['chat.reserveInstead'] = d => {
+  const m = Chat.find(d.id), i = Number(d.i);
+  if (!m || m.status !== 'pending' || !m.actions[i] || m.actions[i].type !== 'sale') return;
+  m.actions[i] = chatSaleToReservation(m.actions[i]);
+  Chat.persist();
+  Chat.render();
+  // a reservation needs a person: open the line so the farmer can choose who
+  if (!m.actions[i].personId && !m.actions[i].newPerson) editChatAction(m.id, i);
+};
 Actions['chat.cancel'] = d => Chat.cancel(d.id);
 Actions['chat.undo'] = d => Chat.undo(d.id);
 Actions['chat.retry'] = d => { const p = Chat._retry[d.id]; if (p) Chat.submit(p); };

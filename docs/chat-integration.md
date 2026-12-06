@@ -52,9 +52,9 @@ The middle tab (**Talk / Fol**) is the chat. When no webhook URL is set it runs 
   "context": {
     "cows":     [{ "id": "a1", "name": "Bardha", "tag": "MK123", "type": "cow" }],
     "people":   [{ "id": "p1", "name": "Agim Krasniqi" }],
-    "products": [{ "id": "cheese", "name": "Cheese", "unit": "kg" }],
+    "products": [{ "id": "cheese", "name": "Cheese", "unit": "kg", "stock": 12.5 }],
     "butchers": [{ "id": "b1", "name": "Bull Murgu", "animalId": "a9", "date": "2026-11-17", "liveKg": 302, "meatKg": 180, "kgLeft": 83, "availableParts": { "ribs": ["R"], "minced": [] } }],
-    "stock":    { "milkBottles": 14 },
+    "stock":    { "milkBottles": 14, "eggs": 340 },
     "currency": "MKD",
     "bottleSize": 1.5
   }

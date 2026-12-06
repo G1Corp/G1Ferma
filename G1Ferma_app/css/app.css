@@ -524,6 +524,9 @@ body.chat-on #view { padding-bottom: calc(var(--tabs-h) + var(--safe-b) + var(--
 .act-ic .ic { width: 22px; height: 22px; }
 .confirm-card .unclear { display: flex; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #fdecc8; color: #5c3a00; }
 .confirm-card .unclear p { font-size: 16px; }
+.confirm-card .unclear + .unclear { margin-top: 8px; }
+.confirm-card .unclear.short .btn { margin-top: 8px; }
+.confirm-btns .btn:disabled { opacity: .45; pointer-events: none; }
 .confirm-card .confirm-btns { display: flex; gap: 10px; }
 .confirm-card .confirm-btns .btn.primary { font-size: 18px; min-height: 56px; }
 .confirm-card.saved { border-left-color: var(--good); }

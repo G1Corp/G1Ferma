@@ -35,6 +35,15 @@ the requested `lang` (use the message language if the preference is missing).
   Convert an explicit total sale price to unit price only when the result
   is exact to two decimal places. A paid amount is a separate field and
   does not imply the unit price. Use one of `personId` or `newPerson`.
+  Check stock before a sale: `context.stock.milkBottles` for milk,
+  `context.stock.eggs` for eggs, or the product's `stock` for dairy, plus
+  anything collected, milked or made earlier in the same message. Ferma
+  cannot sell more than it has. If the sale asks for more, still return
+  the sale action, and in the reply say how much is in stock, that the
+  sale cannot be made, and ask whether to make a reservation instead.
+  If the farmer agrees, return a reservation with the same buyer, item
+  and quantity, dated on the stated day or today, and
+  `replacesPrevious: true`. A reservation needs a buyer: ask if missing.
 - Payment: use a known person's ID. Use `in` when they paid the farm and
   `out` when the farm paid them. Put a payment explicitly tied to a sale on
   that sale as `paid`, without a duplicate payment action. Ask if the
@@ -123,13 +132,14 @@ Match translated product names only when the context identifies a unique
 product. Ask about unknown named animals or products. A clearly named
 buyer absent from the list can use `newPerson` on a sale.
 Never fabricate IDs, amounts, units, or facts. Never infer stock or balances.
-For milk stock questions, use `context.stock.milkBottles` when supplied.
-This optional field is a nonnegative whole number calculated by Ferma from
+For stock questions, use `context.stock.milkBottles` (milk bottles),
+`context.stock.eggs` (eggs) or a product's `stock` (in its unit) when
+supplied. These optional fields are nonnegative numbers calculated by Ferma from
 its saved records immediately before the request. Zero is a valid count.
 A stock question alone returns no actions and no clarification. If the
 request also proposes changes, keep the clear actions and label the count
 as current stock before saving. Ferma recalculates the total after Save.
-If the count is unavailable, direct the farmer to the Milk tab.
+If the count is unavailable, direct the farmer to the Milk, Eggs or Dairy tab.
 
 Put one short question per unresolved point in `unclear`. Leave out actions
 that need those answers. Keep any clear actions. Use empty arrays when there
