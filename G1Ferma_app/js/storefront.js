@@ -5,7 +5,8 @@
      { id: 'milk' | 'eggs' | <dairy product id> | 'meat:<slaughter id>',
        show: true/false,             shown to customers or not
        mode: 'all' | 'fixed',        'all' = everything in stock; 'fixed' = at most qty (never more than in stock)
-       qty, price, cur,              price for customers (prefilled with the farm's normal price)
+       qty, price, cur,              price: only for meat. Milk, eggs and dairy use the farm's normal price
+                                     (Settings / Sales / the product), the same everywhere; editing it here changes that.
        listing }                     id of its row in Supabase `listings` (set by StoreSync)
    StoreSync (end of this file) sends these to Supabase `listings`, the table the customer shop reads.
    The shop card in Settings (market.js) keeps the farm's place, pickup and delivery, and "other"
@@ -34,7 +35,8 @@ Object.assign(L, {
   sf_amountHint: ['Keep the rest for your regular buyers.', 'Pjesën tjetër mbaje për blerësit e rregullt.'],
   sf_allHint: ['Follows your stock by itself as you milk, collect, make and sell.', 'Ndjek stokun vetë, kur mjel, mbledh, bën dhe shet.'],
   sf_price: ['Price per {u} for customers', 'Çmimi për {u} për blerësit'],
-  sf_priceHint: ['Your normal price is filled in. Change it if the store price is different.', 'Çmimi yt i zakonshëm është plotësuar. Ndryshoje nëse çmimi në vitrinë është ndryshe.'],
+  sf_priceHint: ['Your normal price, the same as in sales. Changing it here changes it everywhere.', 'Çmimi yt i zakonshëm, i njëjti si te shitjet. Po ta ndryshosh këtu, ndryshon kudo.'],
+  sf_priceHintMeat: ['Meat has no normal price: write what customers pay per kg.', 'Mishi nuk ka çmim të zakonshëm: shkruaj sa paguajnë blerësit për kg.'],
   sf_needAmount: ['Write how much customers can order.', 'Shkruaj sa mund të porosisin blerësit.'],
   sf_moreThanStock: ['You only have {n} {w} in stock.', 'Në stok ke vetëm {n} {w}.'],
   sf_needPrice: ['Write the price customers pay.', 'Shkruaj çmimin që paguajnë blerësit.'],
@@ -76,7 +78,17 @@ function sfAvailable(item, e) {
   if (!e || !e.show) return 0;
   return e.mode === 'fixed' ? Math.min(e.qty || 0, sfFree(item)) : sfFree(item);
 }
-const sfPrice = (item, e) => (e && e.price > 0 ? { price: e.price, cur: e.cur || item.cur } : { price: item.price, cur: item.cur });
+// the price customers pay: the farm's normal price (same as in sales); meat has none, so its own
+const isMeat = key => key.startsWith('meat:');
+const sfPrice = (item, e) => (isMeat(item.key) ? { price: (e && e.price) || 0, cur: (e && e.cur) || item.cur } : { price: item.price, cur: item.cur });
+// write the normal price: milk and eggs in Settings, a dairy product on the product
+function setNormalPrice(key, price, cur) {
+  const s = S();
+  if (key === 'milk') { s.bottlePrice = price; s.bottlePriceCur = cur; return; }
+  if (key === 'eggs') { s.eggPrice = price; s.eggPriceCur = cur; return; }
+  const p = productById(key);
+  if (p) { p.price = price; p.cur = cur; }
+}
 
 function sfRow(i) {
   const e = sfEntry(i.key), on = !!(e && e.show), avail = sfAvailable(i, e), p = sfPrice(i, e);
@@ -135,7 +147,7 @@ const StoreForm = {
         i.whole
           ? { key: 'qty', label: t('sf_amount'), type: 'stepper', min: 0, unit: v => unitWord(i.unit, num0(v.qty)), show: fixed, hint: t('sf_amountHint') }
           : { key: 'qty', label: t('sf_amount'), type: 'number', unit: unitWord(i.unit, 2), show: fixed, hint: t('sf_amountHint') },
-        { key: 'price', label: t('sf_price', { u: unitWord(i.unit, 1) }), type: 'money', show: v => !!v.show, hint: t('sf_priceHint') },
+        { key: 'price', label: t('sf_price', { u: unitWord(i.unit, 1) }), type: 'money', show: v => !!v.show, hint: t(isMeat(key) ? 'sf_priceHintMeat' : 'sf_priceHint') },
         { key: 'cur', label: t('currency'), type: 'cur', show: v => !!v.show }
       ],
       validate: v => {
@@ -154,8 +166,8 @@ const StoreForm = {
         r.show = !!v.show;
         r.mode = v.mode === 'fixed' ? 'fixed' : 'all';
         r.qty = r.mode === 'fixed' ? round2(num0(v.qty)) : null;
-        r.price = round2(num0(v.price));
-        r.cur = v.cur || S().cur;
+        if (isMeat(key)) { r.price = round2(num0(v.price)); r.cur = v.cur || S().cur; }
+        else { setNormalPrice(key, round2(num0(v.price)), v.cur || S().cur); r.price = null; r.cur = null; }
         StoreSync.soon(300);
       }
     });
@@ -186,7 +198,7 @@ const StoreSync = {
     const p = sfPrice(i, e), avail = round2(sfAvailable(i, e));
     const type = i.key === 'milk' ? 'milk' : i.key === 'eggs' ? 'eggs' : i.key.startsWith('meat:') ? 'meat' : 'dairy';
     const unit = i.key === 'milk' ? t('mk_bottle', { n: fmtNum(bottleSize()) }) : unitWord(i.unit, 1);
-    return { farm_id: farmId, type, name: i.name, unit, price: round2(p.price), sold_out: !(avail > 0), active: true,
+    return { farm_id: farmId, type, name: i.name, unit, price: round2(conv(p.price, p.cur, 'MKD')), sold_out: !(avail > 0), active: true,
       item: type === 'meat' ? null : i.key, item_qty: 1, available: avail };
   },
 
@@ -197,7 +209,7 @@ const StoreSync = {
       if (!l.item || Store.state.storefront.some(e => e.listing === l.id || e.id === l.item)) continue;
       const i = storeItems().find(x => x.key === l.item);
       if (!i) continue;
-      Store.state.storefront.push({ id: i.key, show: !!l.active, mode: 'all', qty: null, price: round2(Number(l.price) / (Number(l.item_qty) || 1)), cur: 'MKD', listing: l.id });
+      Store.state.storefront.push({ id: i.key, show: !!l.active, mode: 'all', qty: null, price: null, cur: null, listing: l.id });   // the normal price is used
       changed = true;
     }
     if (changed) Store.save();
