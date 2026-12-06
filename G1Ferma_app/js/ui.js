@@ -64,11 +64,18 @@ document.addEventListener('click', e => {
 let toastTimer = null;
 function toast(msg) {
   const el = $('#toast');
-  el.textContent = msg;
+  // the X closes it at once; otherwise it goes away by itself (longer messages stay longer)
+  el.innerHTML = '<span class="toast-msg"></span><button type="button" class="toast-x" data-act="toast.close" aria-label="' + esc(t('close')) + '">' + icon('x') + '</button>';
+  el.firstChild.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), Math.max(2600, msg.length * 55));
+  toastTimer = setTimeout(hideToast, Math.max(2600, msg.length * 55));
 }
+function hideToast() {
+  clearTimeout(toastTimer);
+  $('#toast').classList.remove('show');
+}
+Actions['toast.close'] = hideToast;
 
 /* ---------- Sheets (pop-ups that slide up; the phone Back button closes them) ---------- */
 const Sheets = {
