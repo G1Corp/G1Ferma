@@ -46,7 +46,7 @@ On an empty farm, Settings → "Fill with examples" offers 5 example farms, each
 | Bulmeti i Sharrit | medium | 14 cows, 1 bull, 5 calves, 30 hens, cheese and kashkaval, 9 customers |
 | Ferma Dielli | large | 38 cows, 2 bulls, 10 calves, milk for the dairy, 12 customers |
 
-For the demo, make one account and farm per example farm (use the same name), load it, then Settings → Ferma Market: the map pin, village, pickup hours, photo and logo are already filled in, so one save puts it on the customer map (the shop then hides its own example copy). The Storefront tab already shows its milk, eggs and dairy. Without accounts, `?demo=lugina` (or `bjeshka`, `kopshti`, `sharri`, `dielli`) loads one straight away.
+All 5 are already live on the team's Supabase as their own accounts (`<farm>@ferma.demo`; passwords are shared in the team chat, not here), published in Ferma Market with their Storefront, so they are the farms on the customer map. To make another one: a new account and farm, Fill with examples, then Settings → Ferma Market → Save (the pin, village, pickup hours, photo and logo are already filled in). Without accounts, `?demo=lugina` (or `bjeshka`, `kopshti`, `sharri`, `dielli`) loads one straight away.
 
 ## Git rules
 

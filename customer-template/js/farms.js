@@ -15,7 +15,7 @@ const TYPES = {
 const DEFAULT_HOME = { lat: 42.0106, lng: 20.9715, en: 'Tetovo centre', sq: 'Qendra e Tetovës' };
 
 // Show the example farms next to the real ones (set to false once enough real farms are published)
-const SHOW_EXAMPLES = true;
+const SHOW_EXAMPLES = false;   // only the farms published from the Ferma app (Supabase)
 
 // All farms on the page: real ones from Supabase (js/backend.js) + these examples. Filled by start() in shop.js.
 let FARMS = [];

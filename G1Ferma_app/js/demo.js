@@ -216,7 +216,10 @@ function buildDemoFarm(c) {
   (c.feed || []).forEach(([n, kind, qty, unit, total, supplier, paid]) => st.feed.push({ id: uid(), date: ago(n), kind, kindOther: '', qty, unit, total, cur: 'MKD', supplier, paid, note: '' }));
   (c.misc || []).forEach(([n, kind, title, amount]) => st.misc.push({ id: uid(), kind, title: tr(title), amount, cur: 'MKD', date: ago(n), note: '' }));
 
-  // what is in stock today
+  // what is in stock today: c.stock free for the shop, plus what the open reservations keep back
+  const kept = id => st.reservations.filter(x => x.status === 'open' && x.item === id).reduce((n, x) => n + x.qty, 0);
+  c.stock = { milk: c.stock.milk + kept('milk'), eggs: c.stock.eggs + kept('eggs') };
+  Object.entries(c.dairy || {}).forEach(([k, d]) => { d.keep += kept(prodId[k]); });
   const extra = stockLiters() - c.stock.milk * size, weeks = Math.floor(days / 7);
   for (let w = weeks; w >= 1; w--) st.stockAdj.push({ id: uid(), date: ago(w * 7 - 3), item: 'milk', amount: round2(extra / (weeks + 1)), note: sq ? 'Për viçat dhe shtëpinë' : 'For the calves and the house' });
   st.stockAdj.push({ id: uid(), date: today, item: 'milk', amount: round2(stockLiters() - c.stock.milk * size), note: '' });
@@ -328,7 +331,7 @@ const DEMO_FARMS = {
     size: 'large', label: 'Ferma Dielli', sub: ['38 cows, 2 bulls, 10 calves, milk for the dairy', '38 lopë, 2 dema, 10 viça, qumësht për mlekarën'],
     market: { name: 'Ferma Dielli', village: 'Jegunovcë', lat: 42.074, lng: 21.123, delivers: true, delivery_fee: 80, since: 2020,
       about: ['Farm with 38 cows. Fresh milk every day, cream and a weekly milk round for families.', 'Fermë me 38 lopë. Qumësht i freskët çdo ditë, ajkë dhe qumësht javor për familjet.'],
-      pickup: ['Every day 17:00–20:00', 'Çdo ditë 17:00–20:00'], logo_url: 'img/farms/dielli-logo.jpg' },
+      pickup: ['Every day 17:00–20:00', 'Çdo ditë 17:00–20:00'], photo_url: 'img/farms/fusha.jpg', logo_url: 'img/farms/dielli-logo.jpg' },
     build: () => buildDemoFarm({
       seed: 53, cows: 38, bulls: 2, calves: 10, breed: ['Holshtajn', 'Holshtajn', 'Simental'], liters: 21, hens: 0, bottlePrice: 58, eggPrice: 0,
       dairy: {
@@ -372,13 +375,17 @@ const DEMO_FARMS = {
 /* Fill an empty farm with one of the example farms (key of DEMO_FARMS) */
 function loadDemoData(key) {
   if (!key) { const q = new URLSearchParams(location.search).get('demo'); key = q && DEMO_FARMS[q] ? q : 'bjeshka'; }
-  const f = DEMO_FARMS[key] || DEMO_FARMS.bjeshka;
-  f.build();
-  const sq = S().lang !== 'en', tr = x => (Array.isArray(x) ? x[sq ? 1 : 0] : x);
-  // the shop profile the Ferma Market form starts from (market.js), texts in the app's language
+  (DEMO_FARMS[key] || DEMO_FARMS.bjeshka).build();
+  demoDraft(DEMO_FARMS[key] ? key : 'bjeshka');
+}
+
+/* The shop profile the Ferma Market form starts from (market.js), texts in the app's language */
+function demoDraft(key) {
+  const f = DEMO_FARMS[key], sq = S().lang !== 'en', tr = x => (Array.isArray(x) ? x[sq ? 1 : 0] : x);
   const m = Object.assign({}, f.market, { about: tr(f.market.about), pickup: tr(f.market.pickup) });
   if (m.others) m.others = m.others.map(o => ({ type: o.type, name: tr(o.name), unit: tr(o.unit), price: o.price }));
   S().marketDraft = m;
+  return m;
 }
 
 Object.assign(L, {

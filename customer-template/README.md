@@ -2,9 +2,9 @@
 
 The customer side of Ferma, like Wolt for local farms: a map of farms near you, filters by product, a page for each farm, a basket and an order request.
 
-**Real farms and the example farms.** Farms that the owner publishes in the farmer app (Settings → **Ferma Market**) come from Supabase and can take real orders. The 8 example farms around Tetovo (`js/farms.js`) are shown next to them with an **Example** badge; their prices, ratings and reviews are made up, and orders to them stay in the browser. Set `SHOW_EXAMPLES = false` in `js/farms.js` to hide them. The example farms' photos and logos (`img/`) were generated with Gemini.
+**Real farms and the example farms.** Farms that the owner publishes in the farmer app (Settings → **Ferma Market**) come from Supabase and can take real orders. The shop now shows only these real farms: the 5 demo farms are live accounts in the farmer app (see the main README). The 8 made-up example farms in `js/farms.js` are hidden (`SHOW_EXAMPLES = false`); set it to `true` to show them again with an **Example** badge (orders to them stay in the browser). The farm photos and logos (`img/farms/`) were generated with Gemini; published farms point to them with `photo_url` / `logo_url`.
 
-**Before the customer tables exist** (`supabase-customer.sql` not run yet), the page still works: example farms only, a demo login that stays in the browser.
+**Before the customer tables exist** (`supabase-customer.sql` not run yet), the page still works: no farms (or the example farms, if `SHOW_EXAMPLES` is on), a demo login that stays in the browser.
 
 ## Run it
 
