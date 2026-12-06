@@ -27,7 +27,7 @@ customer-template/
 ├── js/backend.js           everything that talks to Supabase: farms, accounts, location, orders, reviews
 ├── js/farms.js             the example farms
 ├── js/shop.js              the page: map, filters, list, farm page, basket, login, location, my orders
-├── img/                    the site logo (logo*.png), the banner and the example farms' photos and logos (generated with Gemini)
+├── img/                    the banner picture (hero-produce.png) and the example farms' photos and logos (generated with Gemini)
 ├── vendor/leaflet/         Leaflet 1.9.4 (the map), a local copy
 ├── vendor/supabase.js      the Supabase client, a copy of G1Ferma_app/js/vendor/supabase.js
 ├── icons/icon.svg          the Ferma cow

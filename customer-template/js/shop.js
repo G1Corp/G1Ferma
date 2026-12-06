@@ -203,9 +203,9 @@ function farmArt(f) {
   </svg>`;
 }
 
-// The banner picture: a market day under Sharr (generated with Gemini), the Ferma cow drawing as a fallback.
+// The banner picture: milk, cheese and eggs (img/hero-produce.png), the Ferma cow drawing as a fallback.
 function heroArt() {
-  return `<figure class="hero-photo"><img src="img/hero.jpg" alt="" decoding="async" onerror="this.parentNode.outerHTML=heroCow()"></figure>`;
+  return `<img class="hero-produce" src="img/hero-produce.png" alt="" decoding="async" onerror="this.outerHTML=heroCow()">`;
 }
 function heroCow() {
   return `<svg viewBox="0 0 440 320">
