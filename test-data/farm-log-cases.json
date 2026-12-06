@@ -1597,7 +1597,7 @@
         "unclear": [],
         "overview": {
           "topic": "reservations",
-          "pickupStatus": "open",
+          "pickupStatus": "upcoming",
           "from": "2026-12-05",
           "to": "2026-12-05"
         }
@@ -2057,7 +2057,8 @@
         "actions": [],
         "unclear": [],
         "overview": {
-          "topic": "reservations"
+          "topic": "reservations",
+          "pickupStatus": "upcoming"
         }
       }
     },
@@ -2082,7 +2083,8 @@
         "overview": {
           "topic": "reservations",
           "from": "2026-12-01",
-          "to": "2026-12-31"
+          "to": "2026-12-31",
+          "pickupStatus": "upcoming"
         }
       }
     },
@@ -2095,7 +2097,8 @@
         "overview": {
           "topic": "reservations",
           "from": "2026-11-30",
-          "to": "2026-12-06"
+          "to": "2026-12-06",
+          "pickupStatus": "upcoming"
         }
       }
     },
@@ -2108,7 +2111,8 @@
         "overview": {
           "topic": "reservations",
           "from": "2026-12-05",
-          "to": "2026-12-05"
+          "to": "2026-12-05",
+          "pickupStatus": "upcoming"
         }
       }
     },
@@ -2135,7 +2139,192 @@
         "overview": {
           "topic": "reservations",
           "from": "2026-12-06",
+          "to": "2026-12-06",
+          "pickupStatus": "upcoming"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show last week's reservations.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "upcoming",
+          "from": "2026-11-23",
+          "to": "2026-11-29"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "What are my reservations from December 6 to December 20?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "upcoming",
+          "from": "2026-12-06",
+          "to": "2026-12-20"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show reservations between 2026-12-06 and 2026-12-12.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "upcoming",
+          "from": "2026-12-06",
+          "to": "2026-12-12"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show reservations from 6 to 20 December.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "upcoming",
+          "from": "2026-12-06",
+          "to": "2026-12-20"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show reservations from December 28 through January 4.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "upcoming",
+          "from": "2026-12-28",
+          "to": "2027-01-04"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "What are my reservations from 7-10dec?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "upcoming",
+          "from": "2026-12-07",
+          "to": "2026-12-10"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "What is my expected income from reservatio?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "upcoming",
+          "expectedIncome": true
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "What is my expected income from reservations from 7-10dec?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "upcoming",
+          "expectedIncome": true,
+          "from": "2026-12-07",
+          "to": "2026-12-10"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "How much will I earn from reservations this month?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "upcoming",
+          "expectedIncome": true,
+          "from": "2026-12-01",
+          "to": "2026-12-31"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Tell me how many eggs Agim bought from me.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "sales",
+          "saleItem": "eggs",
+          "personId": "p1"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "How many bottles of milk did Agim buy from me this week?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "sales",
+          "saleItem": "milk",
+          "personId": "p1",
+          "from": "2026-11-30",
           "to": "2026-12-06"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "How much meat did Agim buy last month?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "sales",
+          "saleItem": "meat",
+          "personId": "p1",
+          "from": "2026-11-01",
+          "to": "2026-11-30"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "How much cheese did Agim buy?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "sales",
+          "saleItem": "dairy",
+          "productId": "cheese",
+          "personId": "p1"
         }
       }
     }

@@ -236,7 +236,7 @@ const Chat = {
     if (!payload.audio && mixedOverviewRequest(payload.text, base.today, base.context.people)) {
       return normalizeAnswer({ transcript: payload.text, reply: t('chat_overviewSeparate') });
     }
-    const overview = !payload.audio && parseOverview(payload.text, base.today, base.context.people, convo.overview);
+    const overview = !payload.audio && parseOverview(payload.text, base.today, base.context.people, convo.overview, base.context.products);
     if (overview) return normalizeAnswer({ transcript: payload.text, overview });
     if (cfg.mock) return this.mock(payload, base);
 
@@ -276,8 +276,11 @@ const Chat = {
     if (mixedOverviewRequest(answer.transcript, base.today, base.context.people)) {
       return normalizeAnswer({ transcript: answer.transcript, reply: t('chat_overviewSeparate') });
     }
-    const localReport = parseOverview(answer.transcript, base.today, base.context.people, convo.overview);
-    const localTakesPriority = localReport && ['payables', 'receivables', 'reservations', 'overdue'].includes(localReport.topic);
+    const localReport = parseOverview(answer.transcript, base.today, base.context.people, convo.overview, base.context.products);
+    const localTakesPriority = localReport && (
+      ['payables', 'receivables', 'reservations', 'overdue'].includes(localReport.topic) ||
+      (localReport.topic === 'sales' && localReport.personId)
+    );
     const report = localTakesPriority ? localReport : answer.overview || localReport;
     return report ? normalizeAnswer({ transcript: answer.transcript, overview: report }) : answer;
   },

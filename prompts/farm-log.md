@@ -202,6 +202,12 @@ Read-only overviews:
   (meat portions recorded as sold or kept). Use cutStatus sold or kept
   for questions about only one of those categories. Use sales with saleItem
   meat for a meat sales report with quantities, buyers, and prices.
+  Questions about what a buyer bought from the farm are sales reports.
+  For "How many eggs did Agim buy from me?", use sales with saleItem
+  eggs and Agim's personId. Milk, meat and dairy use the same pattern.
+  If a named dairy product uniquely matches context, include its
+  productId. For a buyer purchase question without a date, omit both
+  dates so Ferma uses the whole supported reporting window.
   Use receivables for who owes the farm money from unpaid sales in the
   requested period. Ferma calculates the amounts using saved payments.
   Use payables for purchase debts the farm still owes sellers in the
@@ -215,21 +221,24 @@ Read-only overviews:
   count. Omit dates for undated payables or overdue reports.
 - Use reservations with pickupStatus unfulfilled for reservations the
   customer did not collect or buy (overdue open and cancelled records).
-  Use done for completed pickups, cancelled for cancelled records, or
-  open for all waiting records. Use upcoming for open reservations from
-  today onward, and overdue for open reservations dated before today.
-  "What are my reservations?" is an undated reservation overview; omit
-  its dates. Omit dates for other undated pickup-status requests too.
-  Reservation overviews can include future appointments. For this week
-  use Monday through Sunday; for this month use the entire calendar
-  month; for today or "this day" use today for both dates. These are
-  read-only reports and never propose a sale or a new reservation.
-  For a rolling "last N weeks" use today and the previous N * 7 - 1
-  days, inclusive. This is distinct from the previous calendar week.
-  Sales can specify `saleItem` (milk, eggs, dairy, or meat) and
-  `personId` for a named buyer matched from context. Ask about an
-  unknown or ambiguous buyer. "To whom" requests show all buyers for
-  the chosen sales filter.
+  Use done for explicitly completed pickups and cancelled for explicitly
+  cancelled records. Use overdue for open reservations dated before
+  today only when explicitly asked for overdue pickups.
+  Use upcoming for every ordinary reservation question, including
+  "What are my reservations?", "What are my upcoming reservations?",
+  and questions about reservations this week, this month, or today.
+  Ferma only shows open pickups from today onward. Omit dates if the
+  period is unspecified. For this week return Monday through Sunday;
+  for this month return the entire calendar month; for today or "this
+  day" return today for both dates. Explicit ranges such as "from
+  December 6 to December 20" or "from 7-10dec" include both endpoints. If either date
+  is missing or invalid, ask for that date. Ferma excludes past days
+  from the upcoming table. Never propose a sale or a new reservation
+  in response to a report request.
+  For expected income from reservations, use reservations with
+  pickupStatus upcoming and expectedIncome true. Ferma multiplies
+  reservation quantities by its current configured prices and shows
+  unpriced bookings. Do not invent prices or record a sale.
 - Include both `from` and `to` as inclusive YYYY-MM-DD dates. Ferma
   reports from the first day of the previous calendar month through
   today. Omit both dates for the entire supported period, including
