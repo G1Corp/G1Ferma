@@ -1693,6 +1693,152 @@
     },
     "replacesPrevious": {
       "type": "boolean"
+    },
+    "overview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "topic"
+      ],
+      "properties": {
+        "topic": {
+          "enum": [
+            "all",
+            "sales",
+            "animals",
+            "eggs",
+            "milk",
+            "feed",
+            "dairy",
+            "reservations",
+            "health",
+            "finance",
+            "slaughter",
+            "cuts",
+            "receivables",
+            "payables",
+            "overdue",
+            "stockMoves"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "format": "date"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "format": "date"
+        },
+        "saleItem": {
+          "enum": [
+            "milk",
+            "eggs",
+            "dairy",
+            "meat"
+          ]
+        },
+        "personId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cutStatus": {
+          "enum": [
+            "sold",
+            "kept"
+          ]
+        },
+        "stockItem": {
+          "enum": [
+            "milk",
+            "eggs"
+          ]
+        },
+        "pickupStatus": {
+          "enum": [
+            "unfulfilled",
+            "done",
+            "cancelled",
+            "open"
+          ]
+        }
+      },
+      "dependentRequired": {
+        "from": [
+          "to"
+        ],
+        "to": [
+          "from"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "saleItem"
+                ]
+              },
+              {
+                "required": [
+                  "personId"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "topic": {
+                "const": "sales"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "cutStatus"
+            ]
+          },
+          "then": {
+            "properties": {
+              "topic": {
+                "const": "cuts"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stockItem"
+            ]
+          },
+          "then": {
+            "properties": {
+              "topic": {
+                "const": "stockMoves"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "pickupStatus"
+            ]
+          },
+          "then": {
+            "properties": {
+              "topic": {
+                "const": "reservations"
+              }
+            }
+          }
+        }
+      ]
     }
   },
   "required": [
@@ -1701,5 +1847,27 @@
     "actions",
     "unclear"
   ],
-  "additionalProperties": false
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "overview"
+        ]
+      },
+      "then": {
+        "properties": {
+          "actions": {
+            "maxItems": 0
+          },
+          "unclear": {
+            "maxItems": 0
+          },
+          "replacesPrevious": {
+            "const": false
+          }
+        }
+      }
+    }
+  ]
 }

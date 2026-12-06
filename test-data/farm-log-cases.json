@@ -1207,6 +1207,473 @@
         "unclear": []
       },
       "exampleReply": "Payment to Agim: 100 euros."
+    },
+    {
+      "lang": "en",
+      "text": "I want an overview of everything I did today.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "all",
+          "from": "2026-12-05",
+          "to": "2026-12-05"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "What did I sell today?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "sales",
+          "from": "2026-12-05",
+          "to": "2026-12-05"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "How many animals did I buy and which ones were they?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "animals"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "I want an overview of how many eggs last week.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "eggs",
+          "from": "2026-11-23",
+          "to": "2026-11-29"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Give me an overview of this week.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "all",
+          "from": "2026-11-30",
+          "to": "2026-12-06"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Give me an overview of last month.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "all",
+          "from": "2026-11-01",
+          "to": "2026-11-30"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "I want an overview of this month.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "all",
+          "from": "2026-12-01",
+          "to": "2026-12-31"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show me an overview of last Monday.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "all",
+          "from": "2026-11-30",
+          "to": "2026-11-30"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Give me an overview of what I sold Tuesday.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "sales",
+          "from": "2026-12-01",
+          "to": "2026-12-01"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "I want today's overview of to whom I sold milk.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "sales",
+          "saleItem": "milk",
+          "from": "2026-12-05",
+          "to": "2026-12-05"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "How much meat did I sell last week and to whom?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "sales",
+          "saleItem": "meat",
+          "from": "2026-11-23",
+          "to": "2026-11-29"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show what I sold to Agim today in an overview.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "sales",
+          "personId": "p1",
+          "from": "2026-12-05",
+          "to": "2026-12-05"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show me a feed purchase overview last month.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "feed",
+          "from": "2026-11-01",
+          "to": "2026-11-30"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "I want a finance overview this month.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "finance",
+          "from": "2026-12-01",
+          "to": "2026-12-31"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show me an overview for 2026-10-12.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "all",
+          "from": "2026-10-12",
+          "to": "2026-10-12"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Which animals did I slaughter last month?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "slaughter",
+          "from": "2026-11-01",
+          "to": "2026-11-30"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Give me an overview of meat parts slaughtered this week.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "cuts",
+          "from": "2026-11-30",
+          "to": "2026-12-06"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "What cuts did I keep last Tuesday?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "cuts",
+          "from": "2026-12-01",
+          "to": "2026-12-01",
+          "cutStatus": "kept"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Who owes me money this month?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "receivables",
+          "from": "2026-12-01",
+          "to": "2026-12-31"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Give me an overview of who owns me money for the last 2 weeks.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "receivables",
+          "from": "2026-11-22",
+          "to": "2026-12-05"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Who owes me money this week?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "receivables",
+          "from": "2026-11-30",
+          "to": "2026-12-06"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Who do we owe money to this month?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "payables",
+          "from": "2026-12-01",
+          "to": "2026-12-31"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Which pickups are overdue?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "overdue"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show me milk stock changes this week.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "stockMoves",
+          "stockItem": "milk",
+          "from": "2026-11-30",
+          "to": "2026-12-06"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Give me an overview of egg stock movements yesterday.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "stockMoves",
+          "stockItem": "eggs",
+          "from": "2026-12-04",
+          "to": "2026-12-04"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Which reservations did not buy?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "unfulfilled"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "How many reservations did not get picked up last week?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "unfulfilled",
+          "from": "2026-11-23",
+          "to": "2026-11-29"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "How many reservations were picked up today?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "done",
+          "from": "2026-12-05",
+          "to": "2026-12-05"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Show an overview of cancelled reservations this month.",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "cancelled",
+          "from": "2026-12-01",
+          "to": "2026-12-31"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Which reservations are waiting today?",
+      "expected": {
+        "actions": [],
+        "unclear": [],
+        "overview": {
+          "topic": "reservations",
+          "pickupStatus": "open",
+          "from": "2026-12-05",
+          "to": "2026-12-05"
+        }
+      }
+    },
+    {
+      "lang": "en",
+      "text": "Yes, make a reservation for December 10.",
+      "history": [
+        {
+          "role": "user",
+          "text": "Sold 15 eggs to Agim."
+        },
+        {
+          "role": "assistant",
+          "text": "There are 10 eggs in stock. Would you like to make a reservation instead?"
+        }
+      ],
+      "contextOverrides": {
+        "stock": {
+          "eggs": 10
+        }
+      },
+      "expected": {
+        "actions": [
+          {
+            "type": "reservation",
+            "date": "2026-12-10",
+            "item": "eggs",
+            "qty": 15,
+            "personId": "p1"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Reservation for Agim: 15 eggs on December 10."
+    },
+    {
+      "lang": "en",
+      "text": "15 eggs.",
+      "history": [
+        {
+          "role": "user",
+          "text": "Sold 15 eggs to Agim."
+        },
+        {
+          "role": "assistant",
+          "text": "There are 10 eggs in stock. Would you like to make a reservation instead?"
+        },
+        {
+          "role": "user",
+          "text": "Yes, make a reservation for December 10."
+        },
+        {
+          "role": "assistant",
+          "text": "How many eggs would you like to reserve?"
+        }
+      ],
+      "contextOverrides": {
+        "stock": {
+          "eggs": 10
+        }
+      },
+      "expected": {
+        "actions": [
+          {
+            "type": "reservation",
+            "date": "2026-12-10",
+            "item": "eggs",
+            "qty": 15,
+            "personId": "p1"
+          }
+        ],
+        "unclear": []
+      },
+      "exampleReply": "Reservation for Agim: 15 eggs on December 10."
     }
   ]
 }

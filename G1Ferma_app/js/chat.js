@@ -23,8 +23,6 @@ const CHAT_MAX_SESSIONS = 30;               // older conversations are dropped
 const CHAT_NEW_AFTER_MS = 6 * 3600 * 1000;  // after this long without talking, a new conversation starts by itself
 const CHAT_CFG_KEY = 'ferma-chat-config';   // per-device override of FERMA_CONFIG (testing)
 const CHAT_MAX_LOG = 60;
-const CHAT_MEMORY_TURNS = 12;               // turns sent as history (user + assistant)
-const CHAT_MEMORY_MS = 12 * 3600 * 1000;    // only turns from the last 12 hours, so yesterday's talk doesn't confuse today
 const CHAT_MAX_REC_MS = 60000;
 const CHAT_MIN_REC_MS = 700;
 
@@ -210,23 +208,26 @@ const Chat = {
   },
 
   /* ---------- Talking to n8n ---------- */
-  /* The conversation so far, so the AI remembers what was decided:
-     - history: the last turns (12 hours), each assistant turn with what its card held and what happened
-       to it ("[saved: …]", "[waiting for Save: …]", "[cancelled: …]"), so answers like "Bardha" to
-       "Which cow?" and "the same as this morning" make sense;
-     - cards still waiting from further back are added at the start, so they are not forgotten;
-     - pending: the newest card if it still waits, so "no, 12 liters" corrects that one (replacesPrevious). */
+  /* Keep the original note and answers while Talk is still asking questions.
+     Keep a pending card separately so the farmer can explicitly correct it. */
   conversation(skip) {
-    const msgs = this.msgs.filter(m => !skip.includes(m));
-    const cards = msgs.filter(m => m.who === 'bot' && (m.actions || []).length);
-    const newest = cards[cards.length - 1];
+    const turns = this.msgs.filter(m => !skip.includes(m) &&
+      ((m.who === 'me' && m.text) || (m.who === 'bot' && m.status !== 'waiting')));
+    const isQuestion = m => m.who === 'bot' && !['cancelled', 'replaced'].includes(m.status) &&
+      ((m.unclear || []).length > 0 || /[?？]\s*$/.test(m.text || ''));
+    let boundary = turns.length - 1;
+    while (boundary >= 0 && (turns[boundary].who === 'me' || isQuestion(turns[boundary]))) boundary--;
+    const followUp = turns.slice(boundary + 1);
+    const history = followUp.some(isQuestion) ? followUp.map(m => ({
+      role: m.who === 'me' ? 'user' : 'assistant',
+      text: m.who === 'me' ? m.text : assistantTurn(m)
+    })) : [];
+
+    // The final answer can be corrected by voice while its card is open.
+    // Older cards stay visible and can still be edited directly.
+    const candidates = boundary >= 0 ? turns.slice(boundary) : turns;
+    const newest = candidates.slice().reverse().find(m => m.who === 'bot' && (m.actions || []).length);
     const pendingMsg = newest && newest.status === 'pending' ? newest : null;
-    const since = Date.now() - CHAT_MEMORY_MS;
-    const turns = msgs.filter(m => (m.at || 0) >= since && ((m.who === 'me' && m.text) ||
-      (m.who === 'bot' && m.status !== 'waiting' && (m.text || (m.unclear || []).length || (m.actions || []).length)))).slice(-CHAT_MEMORY_TURNS);
-    const history = turns.map(m => (m.who === 'me' ? { role: 'user', text: m.text } : { role: 'assistant', text: assistantTurn(m) }));
-    const older = cards.filter(m => m.status === 'pending' && !turns.includes(m));
-    if (older.length) history.unshift({ role: 'assistant', text: older.map(m => '[' + cardState(m.status) + ': ' + cardText(m) + ']').join(' ') });
     return { history, pending: pendingMsg ? pendingMsg.actions : [], pendingMsg };
   },
 
@@ -234,6 +235,8 @@ const Chat = {
     const cfg = this.config();
     convo = convo || { history: [], pending: [] };
     const base = { lang: S().lang || 'sq', today: D.today(), context: this.context(), history: convo.history, pending: convo.pending };
+    const overview = !payload.audio && parseOverview(payload.text, base.today, base.context.people);
+    if (overview) return normalizeAnswer({ transcript: payload.text, overview });
     if (cfg.mock) return this.mock(payload, base);
 
     const headers = { Accept: 'application/json' };
@@ -268,7 +271,9 @@ const Chat = {
     if (!res.ok) throw chatError('chat_errServer', res.status + ' ' + txt.slice(0, 200));
     let json;
     try { json = JSON.parse(txt); } catch (e) { throw chatError('chat_errFormat', txt.slice(0, 200)); }
-    return normalizeAnswer(json);
+    const answer = normalizeAnswer(json);
+    const report = answer.overview || parseOverview(answer.transcript, base.today, base.context.people);
+    return report ? normalizeAnswer({ transcript: answer.transcript, overview: report }) : answer;
   },
 
   /* ---------- Fake n8n: lets the app side work before the backend exists ----------
@@ -350,6 +355,7 @@ const Chat = {
         status: ans.actions.length ? 'pending' : 'info',
         text: ans.reply || (ans.actions.length ? t('chat_checkThis') : ''),
         transcript: ans.transcript,
+        overview: ans.overview,
         actions: ans.actions,
         unclear: ans.unclear,
         mock: ans.mock,
@@ -543,7 +549,8 @@ function normalizeAnswer(json) {
   const unclear = list(a.unclear).map(x => (typeof x === 'string' ? x : x && (x.question || x.text || JSON.stringify(x)))).filter(Boolean);
   let audio = a.audioUrl || a.audio || null;
   if (audio && typeof audio === 'string' && !/^(data:|https?:|blob:)/.test(audio)) audio = 'data:' + (a.audioMime || 'audio/mpeg') + ';base64,' + audio;
-  return { transcript: String(a.transcript || ''), reply: String(a.reply || ''), actions, unclear, audio, replacesPrevious: !!(a.replacesPrevious || a.replaces), mock: !!a._mock, raw };
+  const overview = validOverview(a.overview) ? a.overview : null;
+  return { overview, transcript: String(a.transcript || ''), reply: String(a.reply || ''), actions, unclear, audio, replacesPrevious: !!(a.replacesPrevious || a.replaces), mock: !!a._mock, raw };
 }
 
 let chatAudio = null;
@@ -1046,6 +1053,8 @@ function chatBubble(m) {
       (Chat._retry[m.id] ? '<button class="btn small" data-act="chat.retry" data-id="' + m.id + '">' + icon('refresh') + '<span>' + esc(t('chat_retry')) + '</span></button>' : '') + '</div></div>';
   }
   if (m.status === 'waiting') return '<div class="msg bot waiting" role="status" aria-label="' + esc(t('chat_thinking')) + '"><i></i><i></i><i></i></div>';
+
+  if (m.overview) return renderOverview(m.overview);
 
   let html = '';
   // the card already shows what was understood: hide the reply only when it adds nothing (P1),

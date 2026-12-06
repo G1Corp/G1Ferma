@@ -73,9 +73,8 @@ In n8n this is `{{$json.body.text}}`, `{{$json.body.context}}`, and so on.
 "pending": [ { "type": "milking", "date": "2026-12-05", "liters": 14, "animalId": null } ]
 ```
 
-- `history` holds the last 12 turns from the last 12 hours, oldest first. With it, the AI understands a farmer who answers "Bardha" to its own question.
-  - Each assistant turn ends with what its card held and what happened to it: `[saved: …]`, `[waiting for Save: …]`, `[cancelled by the farmer: …]` or `[replaced by a correction: …]`. So the AI knows what was decided.
-  - Cards still waiting from further back are added as a first turn, so they aren't forgotten.
+- `history` holds the original note and consecutive follow-up turns, oldest first. Once Talk gives an answer without another question, the next request sends an empty history.
+  - Assistant turns can include the card's status and contents. A short answer uses the original note and everything confirmed since then.
 - `pending` holds the actions of the **newest** card if it's still waiting for Save, or `[]`. With it, the farmer can correct by talking: "no, 12 liters". `replacesPrevious` retires that card.
 `lang` is `sq` or `en` (the app language). `cows` includes bulls and calves, with `type` added, and only active animals.
 

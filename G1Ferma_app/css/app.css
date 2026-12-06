@@ -733,3 +733,12 @@ button.msg.me:active { background: var(--pri-d); }
 .mk-order-acts { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 4px; }
 .mk-order.new { position: relative; }
 .mk-order.new::before { content: ''; position: absolute; left: -10px; top: 14px; width: 4px; height: calc(100% - 28px); border-radius: 4px; background: var(--danger); }
+
+/* Talk reports keep their columns readable on narrow phones. */
+.chat-overview { align-self: stretch; min-width: 0; padding: 12px; background: var(--card, white); border: 1px solid var(--line, #ddd); border-radius: 14px; }
+.chat-overview h3, .chat-overview p { margin: 0 0 8px; }
+.chat-overview-summary { font-weight: 600; }
+.chat-overview-scroll { overflow-x: auto; }
+.chat-overview table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.chat-overview th, .chat-overview td { padding: 8px; border-bottom: 1px solid var(--line, #ddd); text-align: left; vertical-align: top; }
+.chat-overview td:first-child, .chat-overview td:last-child { white-space: nowrap; }
