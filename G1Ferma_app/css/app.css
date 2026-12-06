@@ -425,7 +425,7 @@ input[type="date"].inp { min-width: 0; }
   #tabs { display: none; }
   #top { padding: 22px 32px 12px; }
   #title { font-size: 30px; }
-  #view, body.has-fab #view { padding: 4px 32px 110px; margin: 0; }
+  #view, body.has-fab #view { padding: 4px 32px 110px; margin: 0; max-width: none; }
   .mobile-only { display: none !important; }
   .fab { right: 32px; bottom: 28px; }
   #toast { top: 20px; right: 24px; }
@@ -438,7 +438,6 @@ input[type="date"].inp { min-width: 0; }
   .stats .stat b { font-size: 26px; }
   .two-col { grid-template-columns: 1fr 1fr; align-items: start; }
   .tiles { grid-template-columns: repeat(4, 1fr); }
-  .hero, .notice, .balance, .qa-grid, .btn-row { max-width: 720px; }
   .btn-col { flex-direction: row; flex-wrap: wrap; }
 
   .cal-layout { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
@@ -558,7 +557,8 @@ details.raw pre { white-space: pre-wrap; word-break: break-all; background: #ece
 @media (min-width: 900px) {
   body.chat-on #view { padding-bottom: calc(var(--chatbar-h) + 32px); }
   .chat-bar { left: 250px; bottom: 0; padding: 12px 32px; }
-  .chat-input-row, .chat-sugs { max-width: 1044px; }
+  .msg { max-width: min(80%, 900px); }
+  .confirm-card { width: min(100%, 900px); }
 }
 
 /* ---------- Today / home (js/today.js) ---------- */
@@ -581,8 +581,7 @@ details.raw pre { white-space: pre-wrap; word-break: break-all; background: #ece
 .link-btn .ic { width: 20px; height: 20px; }
 .all-good { display: flex; align-items: center; gap: 10px; color: var(--good); font-weight: 650; padding: 4px 0; }
 @media (min-width: 900px) {
-  .big-acts { grid-template-columns: repeat(4, 1fr); max-width: 980px; }
-  .talk-cta { max-width: 980px; }
+  .big-acts { grid-template-columns: repeat(4, 1fr); }
 }
 
 /* ---------- Short forms: "More details" fold (ui.js openForm) ---------- */
@@ -598,7 +597,6 @@ details.raw pre { white-space: pre-wrap; word-break: break-all; background: #ece
 .prod-tabs button .ic { width: 28px; height: 28px; color: var(--c); }
 .prod-tabs button.on { border-color: var(--c); color: var(--ink); background: color-mix(in srgb, var(--c) 8%, white); }
 .produce-body { display: flex; flex-direction: column; gap: 14px; }
-@media (min-width: 900px) { .prod-tabs { max-width: 640px; } }
 
 /* ---------- Talk in the middle of the phone tab bar ---------- */
 #tabs button.tab-talk { color: var(--pri-d); }
